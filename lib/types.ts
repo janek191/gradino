@@ -16,6 +16,8 @@ export type Exercise = {
   prompt: string;
   type: ExerciseType;
   choices: string[];
+  solution: string;
+  hint: string | null;
   helpLevel: HelpLevel;
   register: string;
 };
@@ -24,6 +26,7 @@ export type Feedback = {
   correct: boolean;
   comment: string;
   answer: string;
+  gradedBy: "local" | "model";
 };
 
 export type Selection = {
@@ -33,18 +36,49 @@ export type Selection = {
   subject: SubjectId;
 };
 
+export type GeminiLogEntry = {
+  at: string;
+  action: string;
+  model: string;
+  ms: number;
+  status: number;
+  ok: boolean;
+  promptChars: number;
+  tokensIn: number | null;
+  tokensOut: number | null;
+  note: string;
+};
+
 export type TurnResponse = {
-  feedback: { correct: boolean; comment: string } | null;
+  feedback: { correct: boolean; comment: string; gradedBy: "local" | "model" } | null;
   skillState: Skill[];
   adaptationReason: string;
   exercise: Exercise;
+  stay: boolean;
+  logs: GeminiLogEntry[];
+};
+
+export type Attempt = {
+  topicId: string;
+  correct: boolean;
+  seconds: number;
+  tries: number;
+  at?: string;
+};
+
+export type Insight = {
+  strengths: string;
+  weaknesses: string;
+  pace: string;
 };
 
 export type TurnRequest = {
   selection: Selection;
   bias: string;
   skillState: Skill[];
-  lastExercise: Pick<Exercise, "topicId" | "prompt" | "type" | "choices"> | null;
+  misses: number;
+  lastExercise: Pick<Exercise, "topicId" | "prompt" | "type" | "choices" | "solution"> | null;
   lastAnswer: string | null;
   recentPrompts: string[];
+  requestedTopicId?: string | null;
 };

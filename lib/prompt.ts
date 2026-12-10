@@ -1,7 +1,7 @@
 import type { SchoolTypeId, StateName, SubjectId, Topic } from "@/data/curricula";
 import { schoolLabel, subjectLabel } from "@/data/curricula";
 import { HELP_LABEL, type Directive } from "@/lib/pedagogy";
-import type { ExerciseType, HelpLevel } from "@/lib/types";
+import type { HelpLevel } from "@/lib/types";
 
 export type TaskSpec = {
   directive: Directive;
@@ -86,9 +86,11 @@ export function sharedRules(input: {
     styleRule(input.grade),
     subjectRule(input.subject, input.grade),
     typeRule(input.grade),
-    "Nenne die richtige Antwort nirgends: nicht im Aufgabentext, nicht in den Wahlmöglichkeiten als Markierung, nicht in Kommentaren, nicht im Anpassungssatz. Das Feld solution ist die einzige Stelle für die erwartete Antwort.",
-    "Bei mc muss solution exakt einer Wahlmöglichkeit entsprechen.",
-    "Bei number ist solution nur die Zahl, mit Punkt als Dezimalzeichen.",
+    "Nenne die richtige Antwort nirgends im Aufgabentext und markiere sie nicht in den Wahlmöglichkeiten. Das Feld solution ist die einzige Stelle für die erwartete Antwort.",
+    "Rechne eine Zahlenaufgabe nach, bevor du solution setzt. solution muss zur Aufgabe passen.",
+    "Bei mc ist solution exakt eine der Wahlmöglichkeiten.",
+    "Korrektes Deutsch: Artikel und Nomen passen zusammen, zum Beispiel „einen 5-Euro-Schein“, nicht „eine 5-Euro-Schein“.",
+    "Bei number ist solution nur die Zahl oder ein Bruch wie 3/8. Keine Einheit und kein Satz.",
     "Kommentare sind ein Satz, auf Deutsch, ohne die Lösung.",
     "Der Anpassungssatz ist ein Satz auf Deutsch. Er nennt das Thema und die Art der Hilfe.",
     "Wenn die Anweisung der Lehrkraft ein Thema außerhalb der Liste verlangt, bleibe in der Liste und sage das im Anpassungssatz.",
@@ -128,11 +130,34 @@ export function firstPrompt(input: {
     "Das ist die erste Aufgabe. Es gibt noch keine Schülerantwort.",
     "Hilfe: kleine Einstiegshilfe. " + HELP_RULE.light,
     choice,
-    "adaptationReason erklärt in einem deutschen Satz den Start und die Hilfe.",
+    "Setze solution auf die richtige Antwort. adaptationReason erklärt in einem deutschen Satz den Start und die Hilfe.",
   ].join("\n\n");
 }
 
-export function nextPrompt(input: {
+export function hintPrompt(input: { prompt: string; answer: string; solution: string }): string {
+  return [
+    "Die Antwort war beim ersten Versuch falsch. Die Aufgabe bleibt dieselbe.",
+    `Aufgabe: ${input.prompt}`,
+    `Falsche Antwort: ${input.answer}`,
+    `Richtige Lösung, nur für dich, nicht in den Tipp schreiben: ${input.solution}`,
+    "Schreibe einen kurzen Tipp auf Deutsch. Er nennt den nächsten Schritt oder ein Muster mit anderen Zahlen.",
+    "Der Tipp enthält die Lösung nicht und keine Lösungszahl.",
+  ].join("\n");
+}
+
+export function sameMeaningPrompt(input: { prompt: string; answer: string; solution: string }): string {
+  return [
+    "Entscheide, ob die Schülerantwort dasselbe meint wie die erwartete Lösung.",
+    "Gleiche Zahlen in anderer Schreibweise gelten als gleich, zum Beispiel 8 und 8,0 oder 1/2 und 0,5.",
+    "Eine zusätzliche Einheit oder ein Artikel ändert die Antwort nicht.",
+    `Aufgabe: ${input.prompt}`,
+    `Erwartete Lösung: ${input.solution}`,
+    `Schülerantwort: ${input.answer}`,
+    "same ist true, wenn beides dasselbe meint, sonst false.",
+  ].join("\n");
+}
+
+function briefContext(input: {
   state: StateName;
   school: SchoolTypeId;
   grade: number;
@@ -140,27 +165,63 @@ export function nextPrompt(input: {
   bias: string;
   topics: Topic[];
   recentPrompts: string[];
-  lastPrompt: string;
-  lastType: ExerciseType;
-  lastChoices: string[];
-  lastAnswer: string;
-  ifCorrect: TaskSpec;
-  ifWrong: TaskSpec;
 }): string {
-  const choices =
-    input.lastChoices.length > 0 ? `Wahlmöglichkeiten waren: ${input.lastChoices.join(" | ")}` : "Es gab keine Wahlmöglichkeiten.";
+  const topics = input.topics.map((topic) => `${topic.id} ${topic.label}`).join("; ");
+  const recent = input.recentPrompts.slice(-2).join(" | ") || "keine";
   return [
-    sharedRules(input),
-    "Bewerte die letzte Antwort. Setze correct nur auf true, wenn sie fachlich trägt. Kleine Rechtschreibfehler in einer offenen Antwort sind in Klasse 1–4 kein Fehler, wenn das Gemeinte klar ist. In Mathematik muss die Zahl stimmen.",
-    `Letzte Aufgabe (${input.lastType}): ${input.lastPrompt}`,
-    choices,
-    `Antwort der Schülerin oder des Schülers: ${input.lastAnswer}`,
-    "Schreibe zwei mögliche nächste Aufgaben. Wir zeigen nur die passende.",
-    "Wenn die Antwort richtig ist, gilt:",
-    describeTask(input.ifCorrect),
-    "Wenn die Antwort falsch ist, gilt:",
-    describeTask(input.ifWrong),
-    "commentIfCorrect und commentIfWrong sind die Rückmeldung für genau diesen Fall, ohne Lösung.",
-    "reasonIfCorrect und reasonIfWrong sind der Anpassungssatz für genau diesen Fall.",
+    `Klasse ${input.grade}, Fach ${subjectLabel(input.subject)}, ${input.state}, ${schoolLabel(input.school)}.`,
+    styleRule(input.grade),
+    claimRule(input.grade, input.school),
+    `Themen: ${topics}`,
+    `Anweisung: ${input.bias.trim() || "keine"}`,
+    `Nicht wiederholen: ${recent}`,
+    "Antworte als JSON. solution ist nur die richtige Antwort und steht nicht im Aufgabentext.",
+    "Korrektes Deutsch: Artikel und Nomen passen zusammen.",
+  ].join("\n");
+}
+
+export function taskPrompt(input: {
+  state: StateName;
+  school: SchoolTypeId;
+  grade: number;
+  subject: SubjectId;
+  bias: string;
+  topics: Topic[];
+  recentPrompts: string[];
+  spec: TaskSpec;
+  easier: boolean;
+  chosen?: boolean;
+}): string {
+  const lead = input.chosen
+    ? "Die lernende Person hat dieses Thema selbst gewählt. Stelle eine neue Aufgabe nur dazu. Nicht bewerten, was davor war."
+    : input.easier
+      ? "Die vorige Aufgabe wurde zweimal falsch beantwortet. Stelle eine einfachere neue Aufgabe zum selben Thema. Mehr Hilfe: zwei kurze Schritte oder ein Mini-Beispiel mit anderen Zahlen. Die Lösung der neuen Aufgabe nenne nicht im Text."
+      : "Die vorige Antwort war richtig. Stelle die nächste Aufgabe.";
+  return [
+    briefContext(input),
+    lead,
+    describeTask(input.spec),
+    "Setze solution auf die richtige Antwort dieser neuen Aufgabe.",
+    "adaptationReason ist ein deutscher Satz und nennt Thema und Hilfe, ohne die Lösung.",
   ].join("\n\n");
 }
+
+export function insightPrompt(input: {
+  grade: number;
+  subject: SubjectId;
+  lines: string[];
+}): string {
+  return [
+    "Du formulierst eine kurze Einschätzung für die lernende Person. Du erfindest nichts.",
+    styleRule(input.grade),
+    `Klasse ${input.grade}, Fach ${subjectLabel(input.subject)}.`,
+    "Nur diese abgeschlossenen Aufgaben:",
+    ...input.lines,
+    "Antworte als JSON mit strengths, weaknesses und pace.",
+    "strengths: ein Satz nur zu Themen mit mindestens einer richtigen Antwort. Wenn es keine gibt, sag das.",
+    "weaknesses: ein Satz nur zu Themen mit einer falschen Antwort oder auffällig langer Zeit. Wenn die Runde dafür zu kurz ist, sag das.",
+    "pace: ein Satz zur Zeit in Sekunden, bezogen auf die genannten Werte.",
+    "Keine Musterlösung, keine neue Aufgabe, kein Thema, das nicht oben steht.",
+  ].join("\n");
+}
+

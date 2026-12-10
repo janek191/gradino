@@ -55,8 +55,18 @@ export function normalizeSkills(topicIds: string[], incoming: unknown): Skill[] 
   );
 }
 
+export function followUp(correct: boolean, missesOnExercise: number): "hint" | "easier" | "next" {
+  if (!correct && missesOnExercise < 1) return "hint";
+  if (!correct) return "easier";
+  return "next";
+}
+
 export function openingDirective(topicId: string): Directive {
   return { topicId, helpLevel: "light", movedOn: false };
+}
+
+export function directiveFor(skill: Skill): Directive {
+  return { topicId: skill.topicId, helpLevel: helpFor(skill), movedOn: false };
 }
 
 export function previewBranches(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   SCHOOL_TYPES,
   STATES,
@@ -10,12 +10,13 @@ import {
   topicsFor,
 } from "@/data/curricula";
 import { LearningPicture } from "@/components/LearningPicture";
+import { TeacherBoard } from "@/components/TeacherBoard";
 import { HELP_LABEL, blankSkills } from "@/lib/pedagogy";
-import type { Exercise, Feedback, Selection, Skill, TurnRequest, TurnResponse } from "@/lib/types";
+import type { Attempt, Exercise, Feedback, GeminiLogEntry, Insight, Selection, Skill, TurnRequest, TurnResponse } from "@/lib/types";
 
-const STORAGE_KEY = "gradino-session-v1";
+const STORAGE_KEY = "gradino-session-v2";
 
-type Step = "setup" | "bias" | "practice" | "done";
+type Step = "setup" | "bias" | "practice" | "done" | "teacher";
 
 type Snapshot = {
   step: Step;
@@ -26,6 +27,9 @@ type Snapshot = {
   feedback: Feedback | null;
   adaptationReason: string;
   recentPrompts: string[];
+  misses: number;
+  attempts: Attempt[];
+  insight: Insight | null;
 };
 
 const initialSelection: Selection = {
@@ -52,10 +56,20 @@ export default function HomePage() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [adaptationReason, setAdaptationReason] = useState("");
   const [recentPrompts, setRecentPrompts] = useState<string[]>([]);
+  const [misses, setMisses] = useState(0);
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<TurnRequest | null>(null);
+  const [logs, setLogs] = useState<GeminiLogEntry[]>([]);
+  const [logOpen, setLogOpen] = useState(false);
+  const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const [insight, setInsight] = useState<Insight | null>(null);
+  const [insightState, setInsightState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const shownAt = useRef(Date.now());
+  const seenPrompt = useRef("");
+  const pendingSeconds = useRef<number | null>(null);
+  const insightTicket = useRef(0);
 
   useEffect(() => {
     const raw = sessionStorage.getItem(STORAGE_KEY);
@@ -63,7 +77,8 @@ export default function HomePage() {
       try {
         const saved = JSON.parse(raw) as Snapshot;
         if (saved.selection && saved.step) {
-          setStep(saved.step);
+          const restored = saved.step as Step | "home";
+          setStep(restored === "home" ? (saved.exercise ? "practice" : "setup") : restored);
           setSelection(saved.selection);
           setBias(saved.bias ?? "");
           setSkillState(saved.skillState ?? []);
@@ -71,6 +86,10 @@ export default function HomePage() {
           setFeedback(saved.feedback ?? null);
           setAdaptationReason(saved.adaptationReason ?? "");
           setRecentPrompts(saved.recentPrompts ?? []);
+          setMisses(saved.misses ?? 0);
+          setAttempts(saved.attempts ?? []);
+          setInsight(saved.insight ?? null);
+          setInsightState(saved.insight ? "ready" : "idle");
         }
       } catch {
         sessionStorage.removeItem(STORAGE_KEY);
@@ -90,16 +109,53 @@ export default function HomePage() {
       feedback,
       adaptationReason,
       recentPrompts,
+      misses,
+      attempts,
+      insight,
     };
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-  }, [ready, step, selection, bias, skillState, exercise, feedback, adaptationReason, recentPrompts]);
+  }, [ready, step, selection, bias, skillState, exercise, feedback, adaptationReason, recentPrompts, misses, attempts, insight]);
+
+  useEffect(() => {
+    if (!exercise?.prompt || seenPrompt.current === exercise.prompt) return;
+    seenPrompt.current = exercise.prompt;
+    shownAt.current = Date.now();
+  }, [exercise?.prompt]);
 
   const topics = topicsFor(selection.subject, selection.grade);
+
+  async function refreshInsight(next: Attempt[]) {
+    const ticket = ++insightTicket.current;
+    setInsightState("loading");
+    try {
+      const response = await fetch("/api/insight", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ selection, attempts: next }),
+      });
+      const data = (await response.json()) as { insight?: Insight; logs?: GeminiLogEntry[]; error?: string };
+      if (ticket !== insightTicket.current) return;
+      const insightLogs = data.logs ?? [];
+      if (insightLogs.length > 0) {
+        setLogs((current) => [...insightLogs].reverse().concat(current).slice(0, 40));
+      }
+      if (!response.ok || !data.insight) {
+        setInsightState("error");
+        return;
+      }
+      setInsight(data.insight);
+      setInsightState("ready");
+    } catch {
+      if (ticket !== insightTicket.current) return;
+      setInsightState("error");
+    }
+  }
 
   async function callApi(payload: TurnRequest) {
     setPending(payload);
     setLoading(true);
     setError(null);
+    if (payload.lastAnswer) setFeedback(null);
     setStep("practice");
     try {
       const response = await fetch("/api/next", {
@@ -108,17 +164,44 @@ export default function HomePage() {
         body: JSON.stringify(payload),
       });
       const data = (await response.json()) as TurnResponse & { error?: string };
+      if (data.logs?.length) {
+        setLogs((current) => [...data.logs].reverse().concat(current).slice(0, 40));
+      }
       if (!response.ok) {
         throw new Error(data.error || "Die Verbindung zu Gemini ist nicht gelungen.");
       }
       setSkillState(data.skillState);
       setExercise(data.exercise);
       setAdaptationReason(data.adaptationReason);
-      setRecentPrompts((current) => [...current, data.exercise.prompt].slice(-4));
-      setFeedback(data.feedback && payload.lastAnswer ? { ...data.feedback, answer: payload.lastAnswer } : null);
+      setMisses(data.stay ? payload.misses + 1 : 0);
+      if (!data.stay && payload.lastExercise && data.feedback && pendingSeconds.current) {
+        const nextAttempts = [
+          ...attempts,
+          {
+            topicId: payload.lastExercise.topicId,
+            correct: data.feedback.correct,
+            seconds: pendingSeconds.current,
+            tries: payload.misses + 1,
+            at: new Date().toISOString(),
+          },
+        ].slice(-30);
+        setAttempts(nextAttempts);
+        void refreshInsight(nextAttempts);
+      }
+      if (!data.stay) {
+        setRecentPrompts((current) => [...current, data.exercise.prompt].slice(-4));
+      }
+      setFeedback(
+        data.feedback && payload.lastAnswer ? { ...data.feedback, answer: payload.lastAnswer } : null,
+      );
       setAnswer("");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Die Verbindung ist fehlgeschlagen.");
+      const message = caught instanceof Error ? caught.message : "Die Verbindung ist fehlgeschlagen.";
+      setError(
+        message.includes("keine lesbare Aufgabe")
+          ? "Die nächste Aufgabe kam nicht an. Deine Antwort bleibt stehen. Versuch es noch einmal."
+          : message,
+      );
     } finally {
       setLoading(false);
     }
@@ -131,28 +214,53 @@ export default function HomePage() {
     setFeedback(null);
     setAdaptationReason("");
     setRecentPrompts([]);
+    setMisses(0);
     setAnswer("");
+    setAttempts([]);
+    setInsight(null);
+    setInsightState("idle");
+    insightTicket.current += 1;
+    pendingSeconds.current = null;
     void callApi({
       selection,
       bias,
       skillState: skills,
+      misses: 0,
       lastExercise: null,
       lastAnswer: null,
       recentPrompts: [],
     });
   }
 
-  function submitAnswer() {
-    if (!exercise || !answer.trim() || loading) return;
+  function jumpToTopic(topicId: string) {
+    if (!exercise || loading || topicId === exercise.topicId) return;
+    pendingSeconds.current = null;
     void callApi({
       selection,
       bias,
       skillState,
+      misses: 0,
+      lastExercise: null,
+      lastAnswer: null,
+      recentPrompts,
+      requestedTopicId: topicId,
+    });
+  }
+
+  function submitAnswer() {
+    if (!exercise || !answer.trim() || loading) return;
+    pendingSeconds.current = Math.max(1, Math.min(600, Math.round((Date.now() - shownAt.current) / 1000)));
+    void callApi({
+      selection,
+      bias,
+      skillState,
+      misses,
       lastExercise: {
         topicId: exercise.topicId,
         prompt: exercise.prompt,
         type: exercise.type,
         choices: exercise.choices,
+        solution: exercise.solution,
       },
       lastAnswer: answer.trim(),
       recentPrompts,
@@ -167,42 +275,144 @@ export default function HomePage() {
     setFeedback(null);
     setAdaptationReason("");
     setRecentPrompts([]);
+    setMisses(0);
     setAnswer("");
     setError(null);
     setPending(null);
+    setAttempts([]);
+    setInsight(null);
+    setInsightState("idle");
+    insightTicket.current += 1;
+    pendingSeconds.current = null;
   }
+
+  const today = new Intl.DateTimeFormat("de-DE", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date());
+  const pageTitle =
+    step === "setup"
+      ? "Fach und Klasse"
+      : step === "bias"
+        ? "Anweisung"
+        : step === "done"
+          ? "Lernbild"
+          : step === "teacher"
+            ? "Lehrer-Dashboard"
+            : "Übung";
+  const roundRunning = Boolean(exercise);
 
   if (!ready) {
     return (
-      <main className="app">
+      <main className="shell">
         <p className="loading">GrAdIno wird geladen …</p>
       </main>
     );
   }
 
   return (
-    <main className="app">
-      <header className="header">
+    <main className="shell">
+      <aside className="sidebar">
         <div className="brand">
           <img className="dino" src="/dino.png" alt="" />
           <img className="word" src="/wordmark.png" alt="GrAdIno" />
         </div>
-        <div className="steps">
-          <span data-active={step === "setup"}>1 Auswahl</span>
-          <span data-active={step === "bias"}>2 Anweisung</span>
-          <span data-active={step === "practice" || step === "done"}>3 Übung</span>
+        <div className="how">
+          <p>So geht's</p>
+          <ol>
+            <li>Fach und Klasse wählen.</li>
+            <li>Eine Priorität schreiben, oder leer lassen.</li>
+            <li>In der Übung antworten. Rechts ein Thema anklicken, um zu wechseln.</li>
+            <li>Unter Lehrkraft liegt der Verlauf zur Ziellinie.</li>
+          </ol>
         </div>
-      </header>
+        <nav className="side-nav" aria-label="Bereiche">
+          <button type="button" className="nav-btn" data-active={step === "setup"} onClick={() => setStep("setup")}>
+            <NavIcon name="book" />
+            Fach
+          </button>
+          <button type="button" className="nav-btn" data-active={step === "bias"} onClick={() => setStep("bias")}>
+            <NavIcon name="note" />
+            Anweisung
+          </button>
+          <button
+            type="button"
+            className="nav-btn"
+            data-active={step === "practice" || step === "done"}
+            disabled={!roundRunning}
+            onClick={() => roundRunning && setStep("practice")}
+          >
+            <NavIcon name="practice" />
+            Übung
+          </button>
+          <button type="button" className="nav-btn" data-active={step === "teacher"} onClick={() => setStep("teacher")}>
+            <NavIcon name="board" />
+            Lehrkraft
+          </button>
+        </nav>
+        <button type="button" className="nav-btn tool" data-open={logOpen} onClick={() => setLogOpen((open) => !open)}>
+          <NavIcon name="log" />
+          Protokoll
+        </button>
+      </aside>
+      <div className="workspace">
+        <header className="topbar">
+          <div>
+            <p className="eyebrow">{today}</p>
+            <h1>{pageTitle}</h1>
+          </div>
+          <div className="account">
+            <div>
+              <strong>Gast</strong>
+              <span>Klasse {selection.grade}</span>
+            </div>
+            <span className="avatar" aria-hidden="true">
+              G
+            </span>
+          </div>
+        </header>
 
       {step === "setup" ? (
         <section className="panel">
-          <p className="eyebrow">Prototyp</p>
-          <h1>Wähle, worauf geübt wird.</h1>
           <p className="lede">
-            Fach, Klasse, Schulform und Bundesland legen den Beispiel-Lehrplan fest. Danach kannst du eine Priorität
-            dazuschreiben. Die nächste Aufgabe passt sich nach jeder Antwort an.
+            Zuerst die Klasse. Ab Klasse 5 kommt die Schulform dazu. Danach kannst du eine Priorität dazuschreiben.
           </p>
-          <div className="grid">
+          <div className="form-grid">
+            <div>
+              <strong>Klasse</strong>
+              <div className="grades" style={{ marginTop: 8 }}>
+                {Array.from({ length: 10 }, (_, index) => index + 1).map((grade) => (
+                  <button
+                    key={grade}
+                    type="button"
+                    className="grade"
+                    data-active={selection.grade === grade}
+                    onClick={() => setSelection((current) => ({ ...current, grade }))}
+                  >
+                    {grade}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {selection.grade >= 5 ? (
+              <div>
+                <strong>Schulform</strong>
+                <div className="choices" style={{ marginTop: 8 }}>
+                  {SCHOOL_TYPES.map((school) => (
+                    <button
+                      key={school.id}
+                      type="button"
+                      className="choice"
+                      data-active={selection.schoolType === school.id}
+                      onClick={() => setSelection((current) => ({ ...current, schoolType: school.id }))}
+                    >
+                      {school.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             <label className="field">
               Bundesland
               <select
@@ -221,38 +431,6 @@ export default function HomePage() {
                 ))}
               </select>
             </label>
-            <div>
-              <strong>Schulform</strong>
-              <div className="choices" style={{ marginTop: 8 }}>
-                {SCHOOL_TYPES.map((school) => (
-                  <button
-                    key={school.id}
-                    type="button"
-                    className="choice"
-                    data-active={selection.schoolType === school.id}
-                    onClick={() => setSelection((current) => ({ ...current, schoolType: school.id }))}
-                  >
-                    {school.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <strong>Klasse</strong>
-              <div className="grades" style={{ marginTop: 8 }}>
-                {Array.from({ length: 10 }, (_, index) => index + 1).map((grade) => (
-                  <button
-                    key={grade}
-                    type="button"
-                    className="grade"
-                    data-active={selection.grade === grade}
-                    onClick={() => setSelection((current) => ({ ...current, grade }))}
-                  >
-                    {grade}
-                  </button>
-                ))}
-              </div>
-            </div>
             <div>
               <strong>Fach</strong>
               <div className="choices" style={{ marginTop: 8 }}>
@@ -285,13 +463,15 @@ export default function HomePage() {
       {step === "bias" ? (
         <section className="panel">
           <p className="eyebrow">
-            {selection.bundesland} · {schoolLabel(selection.schoolType)} · Klasse {selection.grade} ·{" "}
+            {selection.bundesland}
+            {selection.grade >= 5 ? ` · ${schoolLabel(selection.schoolType)}` : ""} · Klasse {selection.grade} ·{" "}
             {subjectLabel(selection.subject)}
           </p>
-          <h1>Beispiel-Lehrplan</h1>
           <p className="lede">
             Diese Themen sind im Prototyp hinterlegt. Es ist kein amtlicher Lehrplan von {selection.bundesland}.
-            Bundesland und Schulform ändern den Anspruch und die Formulierung der Aufgaben.
+            {selection.grade >= 5
+              ? "Bundesland und Schulform ändern den Anspruch und die Formulierung der Aufgaben."
+              : "Das Bundesland ändert die Formulierung. Klasse 1–4 folgt dem Grundschulniveau."}
           </p>
           <div className="topics">
             {topics.map((topic) => (
@@ -334,11 +514,9 @@ export default function HomePage() {
           <section className="panel">
             {step === "done" ? (
               <>
-                <p className="eyebrow">Abschluss</p>
-                <h1>Das Lernbild aus dieser Runde</h1>
                 <p className="lede">
-                  Der Stand bleibt nur in diesem Tab. Mit dem Schließen ist er weg. Eine Einschätzung der KI kann falsch
-                  sein.
+                  Rechts stehen Zeit, Treffer und die Formulierung von Gemini. Der Stand bleibt nur in diesem Tab. Eine
+                  Einschätzung kann falsch sein.
                 </p>
                 <div className="actions">
                   <button type="button" className="primary" onClick={reset}>
@@ -356,7 +534,7 @@ export default function HomePage() {
                     <strong>{feedback.correct ? "Das passt." : "Noch nicht ganz."}</strong>
                     <p>Deine Antwort: {feedback.answer}</p>
                     <p>{feedback.comment}</p>
-                    <p>KI-Einschätzung, sie kann falsch sein.</p>
+                    {feedback.gradedBy === "model" ? <p>Bei einem freien Text kann die Einschätzung danebenliegen.</p> : null}
                   </div>
                 ) : null}
                 {error ? (
@@ -377,14 +555,15 @@ export default function HomePage() {
                 {loading ? (
                   <div className="loading">
                     <img src="/dino.png" alt="" />
-                    <span>GrAdIno stellt die Aufgabe …</span>
+                    <span>{exercise ? "GrAdIno schaut sich die Antwort an …" : "GrAdIno stellt die Aufgabe …"}</span>
                   </div>
                 ) : null}
-                {!loading && exercise ? (
+                {exercise ? (
                   <>
                     <p className="task" data-band={band(selection.grade)}>
                       {exercise.prompt}
                     </p>
+                    {exercise.hint ? <p className="tip">Tipp: {exercise.hint}</p> : null}
                     <span className="help">{HELP_LABEL[exercise.helpLevel]}</span>
                     {exercise.type === "mc" ? (
                       <div>
@@ -416,7 +595,7 @@ export default function HomePage() {
                     )}
                     {adaptationReason ? <p className="reason">{adaptationReason}</p> : null}
                     <div className="actions">
-                      <button type="button" className="primary" disabled={!answer.trim()} onClick={submitAnswer}>
+                      <button type="button" className="primary" disabled={loading || !answer.trim()} onClick={submitAnswer}>
                         Antwort prüfen
                       </button>
                       <button type="button" className="quiet" onClick={() => setStep("done")}>
@@ -428,9 +607,72 @@ export default function HomePage() {
               </>
             )}
           </section>
-          <LearningPicture subject={selection.subject} grade={selection.grade} skills={skillState} />
+          <LearningPicture
+            subject={selection.subject}
+            grade={selection.grade}
+            skills={skillState}
+            attempts={attempts}
+            insight={insight}
+            insightState={insightState}
+            currentTopicId={exercise?.topicId ?? null}
+            busy={loading}
+            onSelect={jumpToTopic}
+          />
         </div>
       ) : null}
+
+      {step === "teacher" ? <TeacherBoard attempts={attempts} grade={selection.grade} /> : null}
+
+      {logOpen ? (
+      <section className="log-panel">
+        <div className="log-head">
+          <p className="eyebrow">Gemini-Protokoll</p>
+          <button type="button" className="quiet" onClick={() => setLogOpen(false)}>
+            Zuklappen
+          </button>
+        </div>
+        {logs.length === 0 ? (
+            <p className="lede">Noch kein Aufruf. Hier erscheinen Modell, Dauer, Status und was Gemini geliefert hat.</p>
+          ) : (
+            <div className="log-list">
+              {logs.map((entry, index) => (
+                <article className="log-row" data-ok={entry.ok} key={`${entry.at}-${entry.action}-${index}`}>
+                  <header>
+                    <strong>{entry.action}</strong>
+                    <span>{entry.ok ? "ok" : "Fehler"}</span>
+                    <span>{entry.ms} ms</span>
+                    <span>{entry.model}</span>
+                  </header>
+                  <p>{entry.note}</p>
+                  <small>
+                    {new Date(entry.at).toLocaleTimeString("de-DE")}
+                    {entry.status ? ` · HTTP ${entry.status}` : ""}
+                    {entry.tokensIn !== null ? ` · ${entry.tokensIn} Token rein` : ""}
+                    {entry.tokensOut !== null ? ` · ${entry.tokensOut} Token raus` : ""}
+                    {entry.promptChars ? ` · ${entry.promptChars} Zeichen Prompt` : ""}
+                  </small>
+                </article>
+              ))}
+            </div>
+          )}
+      </section>
+      ) : null}
+        </div>
     </main>
+  );
+}
+
+function NavIcon({ name }: { name: "book" | "note" | "practice" | "log" | "board" }) {
+  const path = {
+    book: "M5 4.5h11a2 2 0 0 1 2 2V20H7.5A2.5 2.5 0 0 0 5 22.5V4.5Z M5 4.5A2.5 2.5 0 0 1 7.5 2H18v16",
+    note: "M8 3.5h8l4 4V20a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z M16 3.5V8h4 M9 13h6 M9 17h4",
+    practice: "M8 12.5 11 15.5 16.5 9 M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
+    log: "M5 6h14 M5 12h14 M5 18h8",
+    board: "M4 16l5-6 4 3 7-8 M4 20h16",
+  }[name];
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={path} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

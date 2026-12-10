@@ -1,30 +1,32 @@
 import { NextResponse } from "next/server";
 import { isSchoolType, isState, isSubject, topicsFor, type Topic } from "@/data/curricula";
+import { gradeAnswer, revealsSolution } from "@/lib/grade";
 import {
   FIRST_SCHEMA,
   GeminiRequestError,
-  NEXT_SCHEMA,
+  HINT_SCHEMA,
+  SAME_SCHEMA,
+  TASK_SCHEMA,
   asExerciseDraft,
-  choiceMatches,
+  exerciseDraftNote,
   cleanSentence,
   generateJson,
-  numbersMatch,
 } from "@/lib/gemini";
 import {
   blankSkills,
+  directiveFor,
   fallbackReason,
+  followUp,
   normalizeSkills,
   openingDirective,
   previewBranches,
   type Directive,
 } from "@/lib/pedagogy";
-import { firstPrompt, nextPrompt } from "@/lib/prompt";
-import type { Exercise, Selection, TurnResponse } from "@/lib/types";
+import { firstPrompt, hintPrompt, sameMeaningPrompt, taskPrompt } from "@/lib/prompt";
+import type { Exercise, GeminiLogEntry, Selection, TurnResponse } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
 export async function POST(request: Request) {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -44,11 +46,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
 
+  const logs: GeminiLogEntry[] = [];
   try {
-    const turn = parsed.value.lastExercise
-      ? await answerTurn(apiKey, parsed.value)
-      : await openingTurn(apiKey, parsed.value);
-    return NextResponse.json(turn);
+    const turn = parsed.value.requestedTopicId
+      ? await switchTurn(apiKey, parsed.value, logs)
+      : parsed.value.lastExercise
+        ? await answerTurn(apiKey, parsed.value, logs)
+        : await openingTurn(apiKey, parsed.value, logs);
+    return NextResponse.json({ ...turn, logs });
   } catch (error) {
     const message =
       error instanceof GeminiRequestError
@@ -56,7 +61,8 @@ export async function POST(request: Request) {
         : error instanceof Error && error.name === "TimeoutError"
           ? "Gemini hat zu lange gebraucht. Versuch es noch einmal."
           : "Die Verbindung zu Gemini ist gerade nicht gelungen. Versuch es noch einmal.";
-    return NextResponse.json({ error: message }, { status: 502 });
+    const carried = error instanceof GeminiRequestError ? error.logs : logs;
+    return NextResponse.json({ error: message, logs: carried.length > 0 ? carried : logs }, { status: 502 });
   }
 }
 
@@ -65,12 +71,20 @@ type Parsed = {
   bias: string;
   topics: Topic[];
   skillState: ReturnType<typeof normalizeSkills>;
-  lastExercise: { topicId: string; prompt: string; type: "mc" | "short" | "number"; choices: string[] } | null;
+  misses: number;
+  lastExercise: {
+    topicId: string;
+    prompt: string;
+    type: "mc" | "short" | "number";
+    choices: string[];
+    solution: string;
+  } | null;
   lastAnswer: string | null;
   recentPrompts: string[];
+  requestedTopicId: string | null;
 };
 
-async function openingTurn(apiKey: string, input: Parsed): Promise<TurnResponse> {
+async function openingTurn(apiKey: string, input: Parsed, logs: GeminiLogEntry[]): Promise<Omit<TurnResponse, "logs">> {
   const lockedTopicId = input.bias.trim() ? null : input.topics[0]?.id ?? null;
   const prompt = firstPrompt({
     state: input.selection.bundesland,
@@ -83,8 +97,15 @@ async function openingTurn(apiKey: string, input: Parsed): Promise<TurnResponse>
   });
 
   return attemptTwice(async () => {
-    const raw = await generateJson(MODEL, apiKey, prompt, FIRST_SCHEMA);
-    const draft = asExerciseDraft(raw);
+    const raw = await generateJson({
+      apiKey,
+      prompt,
+      schema: FIRST_SCHEMA,
+      action: "Erste Aufgabe",
+      logs,
+      maxOutputTokens: 700,
+    });
+    const draft = readDraft(raw, logs, [], true);
     const topicId = raw && typeof raw === "object" && "topicId" in raw && typeof raw.topicId === "string" ? raw.topicId : "";
     const allowed = new Set(input.topics.map((topic) => topic.id));
     const chosen = lockedTopicId ?? (allowed.has(topicId) ? topicId : "");
@@ -102,21 +123,23 @@ async function openingTurn(apiKey: string, input: Parsed): Promise<TurnResponse>
       feedback: null,
       skillState: input.skillState,
       adaptationReason: reason,
-      exercise: toExercise(draft, directive, input.selection.grade),
+      stay: false,
+      exercise: toExercise(draft, directive, input.selection.grade, null),
     };
   });
 }
 
-async function answerTurn(apiKey: string, input: Parsed): Promise<TurnResponse> {
-  const last = input.lastExercise;
-  const answer = input.lastAnswer ?? "";
-  if (!last || !answer.trim()) {
-    throw new GeminiRequestError(400, "Die Antwort fehlt.");
-  }
-
-  const labels = new Map(input.topics.map((topic) => [topic.id, topic.label]));
-  const branches = previewBranches(input.skillState, input.topics.map((topic) => topic.id), last.topicId, input.bias, labels);
-  const prompt = nextPrompt({
+async function switchTurn(apiKey: string, input: Parsed, logs: GeminiLogEntry[]): Promise<Omit<TurnResponse, "logs">> {
+  const topic = input.topics.find((item) => item.id === input.requestedTopicId);
+  if (!topic) throw new GeminiRequestError(400, "Dieses Thema gibt es in der Auswahl nicht.");
+  const skill = input.skillState.find((item) => item.topicId === topic.id) ?? {
+    topicId: topic.id,
+    status: "unknown" as const,
+    correctStreak: 0,
+    wrongStreak: 0,
+  };
+  const directive = directiveFor(skill);
+  const prompt = taskPrompt({
     state: input.selection.bundesland,
     school: input.selection.schoolType,
     grade: input.selection.grade,
@@ -124,85 +147,236 @@ async function answerTurn(apiKey: string, input: Parsed): Promise<TurnResponse> 
     bias: input.bias,
     topics: input.topics,
     recentPrompts: input.recentPrompts,
-    lastPrompt: last.prompt,
-    lastType: last.type,
-    lastChoices: last.choices,
-    lastAnswer: answer,
-    ifCorrect: {
-      directive: branches.ifCorrect.directive,
-      topicLabel: labels.get(branches.ifCorrect.directive.topicId) ?? "",
-    },
-    ifWrong: {
-      directive: branches.ifWrong.directive,
-      topicLabel: labels.get(branches.ifWrong.directive.topicId) ?? "",
-    },
+    easier: false,
+    chosen: true,
+    spec: { directive, topicLabel: topic.label },
   });
 
+  let round = 0;
   return attemptTwice(async () => {
-    const raw = await generateJson(MODEL, apiKey, prompt, NEXT_SCHEMA);
-    if (!raw || typeof raw !== "object") return null;
-
-    const solution = "solution" in raw && typeof raw.solution === "string" ? raw.solution : "";
-    let correct = "correct" in raw && raw.correct === true;
-    const modelCorrect = correct;
-    const numeric = last.type === "number" ? numbersMatch(answer, solution) : null;
-    const choice = last.type === "mc" ? choiceMatches(answer, solution, last.choices) : null;
-    if (numeric !== null) correct = numeric;
-    if (choice !== null) correct = choice;
-
-    const branch = correct ? branches.ifCorrect : branches.ifWrong;
-    const draft = asExerciseDraft(
-      correct && "whenCorrect" in raw ? raw.whenCorrect : "whenWrong" in raw ? raw.whenWrong : null,
+    round += 1;
+    const raw = await generateJson({
+      apiKey,
+      prompt,
+      schema: TASK_SCHEMA,
+      action: "Themenwechsel",
+      logs,
+      maxOutputTokens: 700,
+    });
+    const draft = readDraft(raw, logs, input.recentPrompts, round > 1);
+    if (!draft) return null;
+    const reason = cleanSentence(
+      raw && typeof raw === "object" && "adaptationReason" in raw ? raw.adaptationReason : "",
+      draft.solution,
+      `Du wechselst zu „${topic.label}“.`,
     );
-    if (!draft || repeats(draft.prompt, input.recentPrompts)) return null;
-
-    const overridden = numeric !== null ? numeric !== modelCorrect : choice !== null ? choice !== modelCorrect : false;
-  const modelComment = correct
-    ? "commentIfCorrect" in raw
-      ? raw.commentIfCorrect
-      : ""
-    : "commentIfWrong" in raw
-      ? raw.commentIfWrong
-      : "";
-  const safeComment = correct
-    ? "Das passt."
-    : "Das passt so nicht. Die nächste Aufgabe hilft dir weiter.";
-  const comment = cleanSentence(overridden ? safeComment : modelComment, solution, safeComment);
-  const modelReason = correct
-    ? "reasonIfCorrect" in raw
-      ? raw.reasonIfCorrect
-      : ""
-    : "reasonIfWrong" in raw
-      ? raw.reasonIfWrong
-      : "";
-  const topicLabel = labels.get(branch.directive.topicId) ?? "dem Thema";
-  const adaptationReason = cleanSentence(
-    modelReason,
-    solution,
-    fallbackReason(topicLabel, branch.directive.helpLevel, correct, branch.directive.movedOn),
-  );
-
     return {
-      feedback: { correct, comment },
-      skillState: branch.skills,
-      adaptationReason,
-      exercise: toExercise(draft, branch.directive, input.selection.grade),
+      feedback: null,
+      skillState: input.skillState,
+      adaptationReason: reason,
+      stay: false,
+      exercise: toExercise(draft, directive, input.selection.grade, null),
     };
   });
 }
 
+async function answerTurn(apiKey: string, input: Parsed, logs: GeminiLogEntry[]): Promise<Omit<TurnResponse, "logs">> {
+  const last = input.lastExercise;
+  const answer = input.lastAnswer ?? "";
+  if (!last || !answer.trim() || !last.solution) {
+    throw new GeminiRequestError(400, "Die Antwort fehlt.");
+  }
+
+  const local = gradeAnswer(answer, last.solution, last.type, last.choices);
+  let correct = local === true;
+  let gradedBy: "local" | "model" = "local";
+  if (local === null) {
+    correct = await meaningsMatch(apiKey, last.prompt, answer, last.solution, logs);
+    gradedBy = "model";
+  } else {
+    logs.push({
+      at: new Date().toISOString(),
+      action: "Bewertung",
+      model: "lokal",
+      ms: 0,
+      status: 200,
+      ok: true,
+      promptChars: 0,
+      tokensIn: null,
+      tokensOut: null,
+      note: correct ? "Passt zur hinterlegten Lösung, ohne Gemini." : "Passt nicht zur hinterlegten Lösung, ohne Gemini.",
+    });
+  }
+
+  const labels = new Map(input.topics.map((topic) => [topic.id, topic.label]));
+  const branches = previewBranches(
+    input.skillState,
+    input.topics.map((topic) => topic.id),
+    last.topicId,
+    input.bias,
+    labels,
+  );
+  const action = followUp(correct, input.misses);
+  const skills = correct ? branches.ifCorrect.skills : branches.ifWrong.skills;
+  const topicLabel = labels.get(last.topicId) ?? "dem Thema";
+
+  if (action === "hint") {
+    const hint = await loadHint(apiKey, last.prompt, answer, last.solution, logs);
+    return {
+      feedback: {
+        correct: false,
+        gradedBy,
+        comment: "Noch nicht ganz. Die Aufgabe bleibt, unter der Frage steht ein Tipp.",
+      },
+      skillState: skills,
+      adaptationReason: `„${topicLabel}“ bleibt diese Aufgabe, mit einem Tipp, weil der erste Versuch noch nicht gepasst hat.`,
+      stay: true,
+      exercise: {
+        ...last,
+        hint,
+        helpLevel: "hint",
+        register: `klasse-${input.selection.grade}`,
+      },
+    };
+  }
+
+  const directive: Directive =
+    action === "easier"
+      ? { topicId: last.topicId, helpLevel: "strong", movedOn: false }
+      : branches.ifCorrect.directive;
+  const nextLabel = labels.get(directive.topicId) ?? topicLabel;
+  const prompt = taskPrompt({
+    state: input.selection.bundesland,
+    school: input.selection.schoolType,
+    grade: input.selection.grade,
+    subject: input.selection.subject,
+    bias: input.bias,
+    topics: input.topics,
+    recentPrompts: input.recentPrompts,
+    easier: action === "easier",
+    spec: { directive, topicLabel: nextLabel },
+  });
+
+  let round = 0;
+  return attemptTwice(async () => {
+    round += 1;
+    const raw = await generateJson({
+      apiKey,
+      prompt,
+      schema: TASK_SCHEMA,
+      action: action === "easier" ? "Leichtere Aufgabe" : "Nächste Aufgabe",
+      logs,
+      maxOutputTokens: 700,
+    });
+    const draft = readDraft(raw, logs, input.recentPrompts, round > 1);
+    if (!draft) return null;
+    const reason = cleanSentence(
+      raw && typeof raw === "object" && "adaptationReason" in raw ? raw.adaptationReason : "",
+      draft.solution,
+      fallbackReason(nextLabel, directive.helpLevel, correct, directive.movedOn),
+    );
+    return {
+      feedback: {
+        correct,
+        gradedBy,
+        comment: correct
+          ? "Das passt."
+          : "Noch nicht ganz. Die nächste Aufgabe ist leichter und hat mehr Hilfe.",
+      },
+      skillState: skills,
+      adaptationReason: reason,
+      stay: false,
+      exercise: toExercise(draft, directive, input.selection.grade, null),
+    };
+  });
+}
+
+async function meaningsMatch(
+  apiKey: string,
+  prompt: string,
+  answer: string,
+  solution: string,
+  logs: GeminiLogEntry[],
+): Promise<boolean> {
+  const raw = await generateJson({
+    apiKey,
+    prompt: sameMeaningPrompt({ prompt, answer, solution }),
+    schema: SAME_SCHEMA,
+    action: "Bedeutung prüfen",
+    logs,
+    maxOutputTokens: 80,
+  });
+  return Boolean(raw && typeof raw === "object" && "same" in raw && raw.same === true);
+}
+
+async function loadHint(
+  apiKey: string,
+  prompt: string,
+  answer: string,
+  solution: string,
+  logs: GeminiLogEntry[],
+): Promise<string> {
+  const fallback = "Schau noch einmal genau hin, welcher Schritt als Nächstes kommt. Die Aufgabe bleibt dieselbe.";
+  try {
+    const raw = await generateJson({
+      apiKey,
+      prompt: hintPrompt({ prompt, answer, solution }),
+      schema: HINT_SCHEMA,
+      action: "Tipp",
+      logs,
+      maxOutputTokens: 180,
+    });
+    const hint = raw && typeof raw === "object" && "hint" in raw && typeof raw.hint === "string" ? raw.hint.trim() : "";
+    if (!hint || revealsSolution(hint, solution)) return fallback;
+    return hint.slice(0, 280);
+  } catch {
+    return fallback;
+  }
+}
+
 function toExercise(
-  draft: { prompt: string; type: Exercise["type"]; choices: string[] },
+  draft: { prompt: string; type: Exercise["type"]; choices: string[]; solution: string },
   directive: Directive,
   grade: number,
+  hint: string | null,
 ): Exercise {
   return {
     topicId: directive.topicId,
     prompt: draft.prompt,
     type: draft.type,
     choices: draft.choices,
+    solution: draft.solution,
+    hint,
     helpLevel: directive.helpLevel,
     register: `klasse-${grade}`,
+  };
+}
+
+function readDraft(raw: unknown, logs: GeminiLogEntry[], recent: string[], allowRepeat: boolean) {
+  const draft = asExerciseDraft(raw);
+  if (!draft) {
+    logs.push(localNote(exerciseDraftNote(raw)));
+    return null;
+  }
+  if (!allowRepeat && repeats(draft.prompt, recent)) {
+    logs.push(localNote("Dieselbe Aufgabe kam noch einmal."));
+    return null;
+  }
+  return draft;
+}
+
+function localNote(note: string): GeminiLogEntry {
+  return {
+    at: new Date().toISOString(),
+    action: "Aufgabe prüfen",
+    model: "lokal",
+    ms: 0,
+    status: 200,
+    ok: false,
+    promptChars: 0,
+    tokensIn: null,
+    tokensOut: null,
+    note,
   };
 }
 
@@ -219,11 +393,8 @@ async function attemptTwice<T>(run: () => Promise<T | null>): Promise<T> {
       if (value) return value;
     } catch (error) {
       lastError = error;
-      const retryable = error instanceof GeminiRequestError && (error.status === 502 || error.status === 503);
+      const retryable = error instanceof GeminiRequestError && error.status === 502;
       if (!retryable) throw error;
-      if (error.status === 503 && attempt === 0) {
-        await new Promise((resolve) => setTimeout(resolve, 1200));
-      }
     }
   }
   if (lastError instanceof GeminiRequestError) throw lastError;
@@ -251,6 +422,10 @@ function parseBody(body: unknown): { ok: true; value: Parsed } | { ok: false; er
     topics.map((topic) => topic.id),
     "skillState" in body ? body.skillState : [],
   );
+  const misses =
+    "misses" in body && typeof body.misses === "number" && Number.isFinite(body.misses)
+      ? Math.max(0, Math.min(5, Math.floor(body.misses)))
+      : 0;
   const recentPrompts = Array.isArray("recentPrompts" in body ? body.recentPrompts : null)
     ? (body as { recentPrompts: unknown[] }).recentPrompts
         .filter((item): item is string => typeof item === "string")
@@ -264,16 +439,18 @@ function parseBody(body: unknown): { ok: true; value: Parsed } | { ok: false; er
   if (lastRaw && typeof lastRaw === "object") {
     const draft = asExerciseDraft(lastRaw);
     const topicId = "topicId" in lastRaw && typeof lastRaw.topicId === "string" ? lastRaw.topicId : "";
-    if (!draft || !topics.some((topic) => topic.id === topicId)) {
-      return { ok: false, error: "Die letzte Aufgabe ist unvollständig." };
+    if (!draft || !draft.solution || !topics.some((topic) => topic.id === topicId)) {
+      return { ok: false, error: "Die letzte Aufgabe ist unvollständig. Starte die Übung neu." };
     }
     lastExercise = { ...draft, topicId };
   }
 
   const lastAnswer =
     "lastAnswer" in body && typeof body.lastAnswer === "string" ? body.lastAnswer.trim().slice(0, 500) : null;
+  const requestedTopicId = requestedTopic(body, topics.map((topic) => topic.id));
+  if (requestedTopicId === false) return { ok: false, error: "Dieses Thema gehört nicht zu dieser Auswahl." };
 
-  if (lastExercise && !lastAnswer) return { ok: false, error: "Die Antwort fehlt." };
+  if (lastExercise && !lastAnswer && !requestedTopicId) return { ok: false, error: "Die Antwort fehlt." };
 
   return {
     ok: true,
@@ -282,9 +459,18 @@ function parseBody(body: unknown): { ok: true; value: Parsed } | { ok: false; er
       bias,
       topics,
       skillState: skillState.length > 0 ? skillState : blankSkills(topics.map((topic) => topic.id)),
+      misses,
       lastExercise,
       lastAnswer,
       recentPrompts,
+      requestedTopicId,
     },
   };
+}
+
+function requestedTopic(body: object, topicIds: string[]): string | null | false {
+  if (!("requestedTopicId" in body) || typeof body.requestedTopicId !== "string") return null;
+  const topicId = body.requestedTopicId.trim();
+  if (!topicId) return null;
+  return topicIds.includes(topicId) ? topicId : false;
 }
