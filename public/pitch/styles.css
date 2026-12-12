@@ -188,6 +188,8 @@ h2 em { font-style: normal; color: var(--green-dark); }
 }
 
 .years b { font-size: 1.2rem; letter-spacing: -0.04em; }
+.years .now { background: var(--green-soft); }
+.years .now b { color: var(--green-dark); }
 
 .pair {
   display: grid;
