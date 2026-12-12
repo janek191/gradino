@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GrAdIno — 7-minute pitch</title>
+  <link rel="icon" href="assets/dino.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="progress" aria-hidden="true"><span id="progress"></span></div>
+  <header class="chrome">
+    <img class="mark" src="assets/wordmark.png" alt="GrAdIno" />
+    <p class="count" id="count">01 / 12</p>
+    <div class="chrome-actions">
+      <button type="button" id="prev" aria-label="Previous slide">←</button>
+      <button type="button" id="next" aria-label="Next slide">→</button>
+    </div>
+  </header>
+  <nav class="dots" id="dots" aria-label="Slides"></nav>
+
+  <main id="deck">
+    <section class="slide hero" data-title="Open">
+      <div class="inner hero-grid">
+        <div>
+          <p class="eyebrow reveal">Seven minutes</p>
+          <h1 class="reveal d1">Unnoticed learning gaps threaten what school was supposed to build.</h1>
+          <p class="lede reveal d2">GrAdIno is a practice tool that tries to catch the gap inside the next piece of homework, while the teacher still sets the priority.</p>
+        </div>
+        <img class="hero-dino reveal d3" src="assets/dino.png" alt="" />
+      </div>
+    </section>
+
+    <section class="slide" data-title="The number">
+      <div class="inner">
+        <p class="eyebrow reveal">Germany · mathematics · age 15</p>
+        <h2 class="reveal d1">The mean score fell <em>42 points</em> in ten years.</h2>
+        <div class="stat-row reveal d2">
+          <div>
+            <p class="stat" data-count="506">0</p>
+            <p class="stat-label">2015</p>
+          </div>
+          <div>
+            <p class="stat" data-count="464">0</p>
+            <p class="stat-label">2025</p>
+          </div>
+          <div>
+            <p class="stat soft">1 in 3</p>
+            <p class="stat-label">Below proficiency Level 2</p>
+          </div>
+        </div>
+        <figure class="chart reveal d3">
+          <svg viewBox="0 0 720 220" role="img" aria-label="PISA mathematics mean score for Germany, 2015 to 2025, with a labeled hypothetical path after 2025.">
+            <line x1="36" y1="24" x2="36" y2="180" class="axis" />
+            <line x1="36" y1="180" x2="700" y2="180" class="axis" />
+            <polyline class="real" points="48,52 200,66 430,123 620,148" />
+            <polyline class="hypo" points="620,148 648,141 676,134 690,130 704,127" />
+            <circle cx="48" cy="52" r="5" />
+            <circle cx="200" cy="66" r="5" />
+            <circle cx="430" cy="123" r="5" />
+            <circle cx="620" cy="148" r="5" />
+            <text x="36" y="206">2015 · 506</text>
+            <text x="176" y="206">2018 · 500</text>
+            <text x="400" y="206">2022 · 475</text>
+            <text x="590" y="206">2025 · 464</text>
+          </svg>
+          <figcaption>Solid line: observed means, 506, 500, 475, 464. The short dashed tail is a hypothetical target toward 474 in 2030. It is not a forecast and not an effect of this project.</figcaption>
+        </figure>
+        <p class="source reveal">OECD PISA 2022 country note for Germany; OECD PISA 2025, Germany (about 66% reach Level 2); Destatis, PISA 2025 mathematics score of 464. Difference of the rounded means: 464 − 506 = −42.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Leon">
+      <div class="inner">
+        <p class="eyebrow reveal">An illustration, not a case file</p>
+        <h2 class="reveal d1">A gap can look like a good student.</h2>
+        <ol class="story reveal d2">
+          <li>
+            <p class="when">Elementary school</p>
+            <h3>Leon does not understand division.</h3>
+            <p class="quote">“He has good grades.”</p>
+          </li>
+          <li>
+            <p class="when">High school</p>
+            <h3>The gap is still there.</h3>
+            <p class="quote">“He does not need attention.”</p>
+          </li>
+          <li>
+            <p class="when">The assessment</p>
+            <h3>The score lands below 400.</h3>
+            <p class="quote">“What happened?”</p>
+          </li>
+        </ol>
+        <p class="source reveal d3">Fictional, from the pitch deck. Difficulties also look different by subject: the speaker notes use Mina, who understands written English and struggles to write it herself.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Pain">
+      <div class="inner">
+        <p class="eyebrow reveal">The pain we are testing</p>
+        <h2 class="reveal d1">Individual difficulties are seen late, and then not met precisely.</h2>
+        <ul class="triples reveal d2">
+          <li>
+            <span>01</span>
+            <h3>Detected too late</h3>
+            <p>The gap is noticed once it already shows. “Too late” is still undefined: weeks, a term, or a school year.</p>
+          </li>
+          <li>
+            <span>02</span>
+            <h3>Not addressed in a targeted way</h3>
+            <p>Even after someone notices, the next piece of work is often the same for the whole class.</p>
+          </li>
+          <li>
+            <span>03</span>
+            <h3>Early gaps settle in</h3>
+            <p>What was missed early makes the next topic harder. That part is the founders’ hypothesis, not a measured result.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Value">
+      <div class="inner">
+        <p class="eyebrow reveal">Value, kept in four lines</p>
+        <h2 class="reveal d1">Four groups, four different benefits.</h2>
+        <div class="people reveal d2">
+          <article>
+            <h3>Schools</h3>
+            <p>Fewer gaps that harden, and a fairer chance inside the same class.</p>
+          </article>
+          <article>
+            <h3>Parents</h3>
+            <p>A clearer picture of how the learning is actually going.</p>
+          </article>
+          <article>
+            <h3>Teachers</h3>
+            <p>Earlier sight of a difficulty, and a more precise next assignment.</p>
+          </article>
+          <article>
+            <h3>Students</h3>
+            <p>Practice that fits, less frustration, a better chance on the basics.</p>
+          </article>
+        </div>
+        <p class="note reveal d3">The concept is built for the teacher and the student. Who would pay, a school, a parent, or a state license, is still open. These interests can also conflict.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Loop">
+      <div class="inner">
+        <p class="eyebrow reveal">The move we propose</p>
+        <h2 class="reveal d1">Tailor the next homework while the last one is still fresh.</h2>
+        <ol class="loop reveal d2">
+          <li>
+            <span>1</span>
+            <div>
+              <h3>See the need</h3>
+              <p>Read the homework or the short check. Look for the gap, not the average.</p>
+            </div>
+          </li>
+          <li>
+            <span>2</span>
+            <div>
+              <h3>Shape the next task</h3>
+              <p>Use the teacher’s materials, the rubric, and what this student just showed.</p>
+            </div>
+          </li>
+          <li>
+            <span>3</span>
+            <div>
+              <h3>Read the new work</h3>
+              <p>The next submission updates the picture. Then the loop runs again.</p>
+            </div>
+          </li>
+        </ol>
+        <p class="note reveal d3">Intended outcome: stronger basics through earlier, individual support. A national PISA gain is an ambition. It is not an effect we have shown.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Competitors">
+      <div class="inner">
+        <p class="eyebrow reveal">What a teacher can already use</p>
+        <h2 class="reveal d1">Each tool covers one job. None runs the whole loop.</h2>
+        <div class="table reveal d2">
+          <div class="row head">
+            <p>Provider</p>
+            <p>Primary use</p>
+            <p>In the classroom</p>
+          </div>
+          <div class="row">
+            <p>bettermarks</p>
+            <p>Mathematics practice</p>
+            <p>Assign adaptive math exercises. Rule-based. Strong in lower secondary. No teacher curriculum, no teacher priority.</p>
+          </div>
+          <div class="row">
+            <p>ANTON</p>
+            <p>Practice across subjects</p>
+            <p>Exercises and study lists beside the lesson. Not a diagnosis that rewrites the next homework.</p>
+          </div>
+          <div class="row">
+            <p>LearningView</p>
+            <p>Assignment management</p>
+            <p>Weekly plans, submissions, progress. The plan stays the plan the teacher wrote.</p>
+          </div>
+          <div class="row ours">
+            <p>GrAdIno</p>
+            <p>The next homework</p>
+            <p>One cross-subject loop: materials and priorities in, a tailored next assignment out.</p>
+          </div>
+        </div>
+        <p class="source reveal d3">bettermarks, ANTON, LearningView. Private tutoring is out of scope. One tutoring platform logged about 23,000 requests in two school years, often in mathematics or English. That is a workaround, not our product. Source: Nachhilfe-Team.net, Tutoring Report 2026.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Position">
+      <div class="inner narrow">
+        <p class="eyebrow reveal">Positioning hypothesis</p>
+        <h2 class="reveal d1">Real-time adaptivity, on the teacher’s own material, with the teacher’s priority.</h2>
+        <p class="lede reveal d2">We have not found a player in this set that holds all three. That is a desk-research claim from December 2026, not a moat.</p>
+        <ul class="risks reveal d3">
+          <li>A large model can copy the feature. A moat would have to be the quality of the diagnosis. bettermarks has a multi-year head start there.</li>
+          <li>School software in Germany often moves through state licenses. A state-funded system, AIS, is already commissioned.</li>
+          <li>Data on minors is a knockout for schools. The prototype is for a fictional guest, not for real pupils.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Prototype">
+      <div class="inner product">
+        <div>
+          <p class="eyebrow reveal">What you can click today</p>
+          <h2 class="reveal d1">The loop already runs, on a sample curriculum.</h2>
+          <ul class="facts reveal d2">
+            <li>Grades 1 to 10. From grade 5, Realschule or Gymnasium.</li>
+            <li>Mathematics, English, German, Biology.</li>
+            <li>The teacher writes one priority. The next task follows the answer.</li>
+            <li>The curriculum in the prototype is an example. It is not an official state syllabus.</li>
+          </ul>
+          <p class="source reveal d3">The product interface is in German. English tasks are in English.</p>
+        </div>
+        <div class="mock reveal d2" aria-hidden="true">
+          <div class="mock-top">
+            <img src="assets/dino.png" alt="" />
+            <img src="assets/wordmark.png" alt="" />
+          </div>
+          <p class="mock-kicker">Mathematik · Klasse 6</p>
+          <p class="mock-place">Gast liegt auf der Ziellinie. Stand 67, Ziel 69.</p>
+          <svg viewBox="0 0 320 120" class="mock-chart">
+            <line x1="8" y1="78" x2="300" y2="78" class="target" />
+            <text x="8" y="70">Ziel 69</text>
+            <polyline points="24,96 90,88 160,74 230,70 290,72" />
+            <circle cx="290" cy="72" r="5" />
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="A task">
+      <div class="inner">
+        <p class="eyebrow reveal">Inside one exercise</p>
+        <h2 class="reveal d1">Help increases before the topic is abandoned.</h2>
+        <div class="steps reveal d2">
+          <article>
+            <p class="when">Right, first try</p>
+            <h3>Move on</h3>
+            <p>Two clean answers mark the topic as secure. The next task comes from the weakest open topic, unless the teacher’s priority points elsewhere.</p>
+          </article>
+          <article>
+            <p class="when">Wrong, first time</p>
+            <h3>Stay, and hint</h3>
+            <p>The question stays. The hint must not reveal the answer. The stored solution is never printed in the task.</p>
+          </article>
+          <article>
+            <p class="when">Wrong, second time</p>
+            <h3>Easier task</h3>
+            <p>Same topic, more scaffolding. Numbers are graded locally against the stored solution, including fractions and euros.</p>
+          </article>
+        </div>
+        <p class="note reveal d3">After the round, a learning picture names strengths, weaknesses, and pace. If one Gemini model fails, the prototype asks the same model again, then two fallback models.</p>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Not yet">
+      <div class="inner narrow">
+        <p class="eyebrow reveal">Said plainly</p>
+        <h2 class="reveal d1">Three things this pitch does not claim.</h2>
+        <ol class="claims reveal d2">
+          <li>We have not shown that the tool moves a PISA score, or even a class average.</li>
+          <li>We have not shown that teachers will upload a curriculum and a rubric. The prototype uses a built-in example and a free-text priority.</li>
+          <li>We have not chosen who pays. Five to ten conversations each with teachers, parents, and school leaders come before a business model.</li>
+        </ol>
+        <p class="lede reveal d3">The question in those conversations is behavioral: “Tell me about the last time you noticed a learning difficulty. When, and what happened next?”</p>
+      </div>
+    </section>
+
+    <section class="slide close" data-title="Close">
+      <div class="inner close-grid">
+        <div>
+          <p class="eyebrow reveal">The close</p>
+          <h2 class="reveal d1">The next homework can carry the diagnosis.</h2>
+          <p class="lede reveal d2">Open the prototype. The password is <strong>GrAdIno</strong>. It stays in that browser. No account, no class list, no real pupil data.</p>
+          <p class="reveal d3"><a class="go" href="https://janek191.github.io/gradino/" target="_blank" rel="noreferrer">Open the prototype</a></p>
+        </div>
+        <img class="hero-dino reveal d2" src="assets/dino.png" alt="" />
+      </div>
+    </section>
+  </main>
+  <script src="deck.js"></script>
+</body>
+</html>
