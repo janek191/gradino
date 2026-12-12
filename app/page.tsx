@@ -11,10 +11,15 @@ import {
 } from "@/data/curricula";
 import { LearningPicture } from "@/components/LearningPicture";
 import { TeacherBoard } from "@/components/TeacherBoard";
+import { runInsight } from "@/lib/insight-call";
 import { HELP_LABEL, blankSkills } from "@/lib/pedagogy";
-import type { Attempt, Exercise, Feedback, GeminiLogEntry, Insight, Selection, Skill, TurnRequest, TurnResponse } from "@/lib/types";
+import { publicPath } from "@/lib/public-path";
+import { passwordMatches } from "@/lib/team";
+import { TurnFailed, runTurn } from "@/lib/turn";
+import type { Attempt, Exercise, Feedback, GeminiLogEntry, Insight, Selection, Skill, TurnRequest } from "@/lib/types";
 
 const STORAGE_KEY = "gradino-session-v2";
+const DOOR_KEY = "gradino-team-ok";
 
 type Step = "setup" | "bias" | "practice" | "done" | "teacher";
 
@@ -48,6 +53,9 @@ function band(grade: number): "1" | "2" | "3" | "4" {
 
 export default function HomePage() {
   const [ready, setReady] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [doorPassword, setDoorPassword] = useState("");
+  const [doorError, setDoorError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("setup");
   const [selection, setSelection] = useState<Selection>(initialSelection);
   const [bias, setBias] = useState("");
@@ -72,6 +80,7 @@ export default function HomePage() {
   const insightTicket = useRef(0);
 
   useEffect(() => {
+    setUnlocked(localStorage.getItem(DOOR_KEY) === "1");
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (raw) {
       try {
@@ -128,25 +137,18 @@ export default function HomePage() {
     const ticket = ++insightTicket.current;
     setInsightState("loading");
     try {
-      const response = await fetch("/api/insight", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ selection, attempts: next }),
-      });
-      const data = (await response.json()) as { insight?: Insight; logs?: GeminiLogEntry[]; error?: string };
+      const data = await runInsight(selection, next);
       if (ticket !== insightTicket.current) return;
-      const insightLogs = data.logs ?? [];
-      if (insightLogs.length > 0) {
-        setLogs((current) => [...insightLogs].reverse().concat(current).slice(0, 40));
-      }
-      if (!response.ok || !data.insight) {
-        setInsightState("error");
-        return;
+      if (data.logs.length > 0) {
+        setLogs((current) => [...data.logs].reverse().concat(current).slice(0, 40));
       }
       setInsight(data.insight);
       setInsightState("ready");
-    } catch {
+    } catch (caught) {
       if (ticket !== insightTicket.current) return;
+      if (caught instanceof TurnFailed && caught.logs.length > 0) {
+        setLogs((current) => [...caught.logs].reverse().concat(current).slice(0, 40));
+      }
       setInsightState("error");
     }
   }
@@ -158,17 +160,9 @@ export default function HomePage() {
     if (payload.lastAnswer) setFeedback(null);
     setStep("practice");
     try {
-      const response = await fetch("/api/next", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = (await response.json()) as TurnResponse & { error?: string };
+      const data = await runTurn(payload);
       if (data.logs?.length) {
         setLogs((current) => [...data.logs].reverse().concat(current).slice(0, 40));
-      }
-      if (!response.ok) {
-        throw new Error(data.error || "Die Verbindung zu Gemini ist nicht gelungen.");
       }
       setSkillState(data.skillState);
       setExercise(data.exercise);
@@ -196,6 +190,9 @@ export default function HomePage() {
       );
       setAnswer("");
     } catch (caught) {
+      if (caught instanceof TurnFailed && caught.logs.length > 0) {
+        setLogs((current) => [...caught.logs].reverse().concat(current).slice(0, 40));
+      }
       const message = caught instanceof Error ? caught.message : "Die Verbindung ist fehlgeschlagen.";
       setError(
         message.includes("keine lesbare Aufgabe")
@@ -311,12 +308,58 @@ export default function HomePage() {
     );
   }
 
+  if (!unlocked) {
+    return (
+      <main className="gate">
+        <section className="panel gate-card">
+          <div className="brand">
+            <img className="dino" src={publicPath("/dino.png")} alt="" />
+            <img className="word" src={publicPath("/wordmark.png")} alt="GrAdIno" />
+          </div>
+          <h1>Team-Zugang</h1>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!passwordMatches(doorPassword)) {
+                setDoorError("Das Passwort stimmt nicht.");
+                return;
+              }
+              localStorage.setItem(DOOR_KEY, "1");
+              setUnlocked(true);
+            }}
+          >
+            <p className="lede">Gib das Passwort ein, das du von Janek bekommen hast. Danach bleibt es in diesem Browser gespeichert.</p>
+            <label className="field">
+              Passwort
+              <input
+                type="password"
+                value={doorPassword}
+                autoComplete="current-password"
+                onChange={(event) => setDoorPassword(event.target.value)}
+              />
+            </label>
+            {doorError ? (
+              <p className="feedback" data-correct="false">
+                {doorError}
+              </p>
+            ) : null}
+            <div className="actions">
+              <button type="submit" className="primary" disabled={doorPassword.trim().length === 0}>
+                Weiter
+              </button>
+            </div>
+          </form>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <img className="dino" src="/dino.png" alt="" />
-          <img className="word" src="/wordmark.png" alt="GrAdIno" />
+          <img className="dino" src={publicPath("/dino.png")} alt="" />
+          <img className="word" src={publicPath("/wordmark.png")} alt="GrAdIno" />
         </div>
         <div className="how">
           <p>So geht's</p>
@@ -326,6 +369,7 @@ export default function HomePage() {
             <li>In der Übung antworten. Rechts ein Thema anklicken, um zu wechseln.</li>
             <li>Unter Lehrkraft liegt der Verlauf zur Ziellinie.</li>
           </ol>
+          <p className="fine">Deine Sitzung bleibt in diesem Browser. Das Team sieht sie nicht.</p>
         </div>
         <nav className="side-nav" aria-label="Bereiche">
           <button type="button" className="nav-btn" data-active={step === "setup"} onClick={() => setStep("setup")}>
@@ -554,7 +598,7 @@ export default function HomePage() {
                 ) : null}
                 {loading ? (
                   <div className="loading">
-                    <img src="/dino.png" alt="" />
+                    <img src={publicPath("/dino.png")} alt="" />
                     <span>{exercise ? "GrAdIno schaut sich die Antwort an …" : "GrAdIno stellt die Aufgabe …"}</span>
                   </div>
                 ) : null}

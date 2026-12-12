@@ -63,6 +63,10 @@ export class GeminiRequestError extends Error {
 
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
 
+export function geminiApiKey(): string {
+  return process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY || "";
+}
+
 function modelUnavailable(status: number): boolean {
   return status === 404 || status === 408 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
 }
@@ -76,10 +80,10 @@ export function germanGeminiError(status: number, body: unknown): string {
     return "Gemini ist gerade überlastet. Warte einen Moment und versuch es noch einmal.";
   }
   if (status === 404 || blob.includes("not_found") || blob.includes("is not found")) {
-    return "Das Modell ist unter diesem Namen nicht erreichbar. In .env.local kann GEMINI_MODEL geändert werden.";
+    return "Keines der Modelle hat geantwortet. Der Betreiber kann GEMINI_MODEL prüfen.";
   }
   if (status === 401 || status === 403 || blob.includes("api key") || blob.includes("api_key")) {
-    return "Der Gemini-Schlüssel wurde abgelehnt. Prüfe GEMINI_API_KEY in .env.local.";
+    return "Der Gemini-Schlüssel wurde abgelehnt.";
   }
   return "Die Verbindung zu Gemini ist gerade nicht gelungen. Versuch es noch einmal.";
 }
@@ -92,7 +96,7 @@ export async function generateJson(input: {
   logs: GeminiLogEntry[];
   maxOutputTokens?: number;
 }): Promise<unknown> {
-  const primary = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  const primary = process.env.NEXT_PUBLIC_GEMINI_MODEL || process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const models = [primary, ...FALLBACK_MODELS.filter((model) => model !== primary)];
   const plan = [
     { model: models[0], waitMs: 0 },

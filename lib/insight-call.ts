@@ -1,12 +1,9 @@
-import { NextResponse } from "next/server";
 import { isSchoolType, isState, isSubject, topicsFor } from "@/data/curricula";
-import { GeminiRequestError, generateJson } from "@/lib/gemini";
+import { GeminiRequestError, geminiApiKey, generateJson } from "@/lib/gemini";
 import { insightLines } from "@/lib/insight";
 import { insightPrompt } from "@/lib/prompt";
+import { TurnFailed } from "@/lib/turn";
 import type { Attempt, GeminiLogEntry, Insight, Selection } from "@/lib/types";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 const INSIGHT_SCHEMA = {
   type: "OBJECT",
@@ -18,23 +15,12 @@ const INSIGHT_SCHEMA = {
   required: ["strengths", "weaknesses", "pace"],
 };
 
-export async function POST(request: Request) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json({ error: "Der API-Schlüssel fehlt in .env.local." }, { status: 500 });
-  }
+export async function runInsight(selection: Selection, attempts: Attempt[]): Promise<{ insight: Insight; logs: GeminiLogEntry[] }> {
+  const apiKey = geminiApiKey();
+  if (!apiKey) throw new TurnFailed("Der Gemini-Schlüssel fehlt in dieser Seitenversion.", []);
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Die Anfrage ist unleserlich." }, { status: 400 });
-  }
-
-  const parsed = parseInsight(body);
-  if (!parsed.ok) {
-    return NextResponse.json({ error: parsed.error }, { status: 400 });
-  }
+  const parsed = parseInsight({ selection, attempts });
+  if (!parsed.ok) throw new TurnFailed(parsed.error, []);
 
   const labels = new Map(parsed.topics.map((topic) => [topic.id, topic.label]));
   const logs: GeminiLogEntry[] = [];
@@ -52,14 +38,13 @@ export async function POST(request: Request) {
       maxOutputTokens: 220,
     });
     const insight = asInsight(raw);
-    if (!insight) {
-      return NextResponse.json({ error: "Gemini hat keine lesbare Einschätzung geliefert.", logs }, { status: 502 });
-    }
-    return NextResponse.json({ insight, logs });
+    if (!insight) throw new TurnFailed("Gemini hat keine lesbare Einschätzung geliefert.", logs);
+    return { insight, logs };
   } catch (error) {
+    if (error instanceof TurnFailed) throw error;
     const message = error instanceof GeminiRequestError ? error.message : "Die Einschätzung ist gerade nicht gelungen.";
     const carried = error instanceof GeminiRequestError ? error.logs : logs;
-    return NextResponse.json({ error: message, logs: carried }, { status: 502 });
+    throw new TurnFailed(message, carried);
   }
 }
 

@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { isSchoolType, isState, isSubject, topicsFor, type Topic } from "@/data/curricula";
 import { gradeAnswer, revealsSolution } from "@/lib/grade";
 import {
@@ -10,6 +9,7 @@ import {
   asExerciseDraft,
   exerciseDraftNote,
   cleanSentence,
+  geminiApiKey,
   generateJson,
 } from "@/lib/gemini";
 import {
@@ -23,28 +23,25 @@ import {
   type Directive,
 } from "@/lib/pedagogy";
 import { firstPrompt, hintPrompt, sameMeaningPrompt, taskPrompt } from "@/lib/prompt";
-import type { Exercise, GeminiLogEntry, Selection, TurnResponse } from "@/lib/types";
+import type { Exercise, GeminiLogEntry, Selection, TurnRequest, TurnResponse } from "@/lib/types";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export class TurnFailed extends Error {
+  logs: GeminiLogEntry[];
 
-export async function POST(request: Request) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json({ error: "Der API-Schlüssel fehlt in .env.local." }, { status: 500 });
+  constructor(message: string, logs: GeminiLogEntry[]) {
+    super(message);
+    this.logs = logs;
   }
+}
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Die Anfrage ist unleserlich." }, { status: 400 });
+export async function runTurn(body: TurnRequest): Promise<TurnResponse> {
+  const apiKey = geminiApiKey();
+  if (!apiKey) {
+    throw new TurnFailed("Der Gemini-Schlüssel fehlt in dieser Seitenversion.", []);
   }
 
   const parsed = parseBody(body);
-  if (!parsed.ok) {
-    return NextResponse.json({ error: parsed.error }, { status: 400 });
-  }
+  if (!parsed.ok) throw new TurnFailed(parsed.error, []);
 
   const logs: GeminiLogEntry[] = [];
   try {
@@ -53,7 +50,7 @@ export async function POST(request: Request) {
       : parsed.value.lastExercise
         ? await answerTurn(apiKey, parsed.value, logs)
         : await openingTurn(apiKey, parsed.value, logs);
-    return NextResponse.json({ ...turn, logs });
+    return { ...turn, logs };
   } catch (error) {
     const message =
       error instanceof GeminiRequestError
@@ -62,7 +59,7 @@ export async function POST(request: Request) {
           ? "Gemini hat zu lange gebraucht. Versuch es noch einmal."
           : "Die Verbindung zu Gemini ist gerade nicht gelungen. Versuch es noch einmal.";
     const carried = error instanceof GeminiRequestError ? error.logs : logs;
-    return NextResponse.json({ error: message, logs: carried.length > 0 ? carried : logs }, { status: 502 });
+    throw new TurnFailed(message, carried.length > 0 ? carried : logs);
   }
 }
 

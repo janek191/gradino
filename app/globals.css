@@ -85,6 +85,29 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 
 .how li + li { margin-top: 6px; }
 
+.how .fine {
+  margin: 10px 0 0;
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.4;
+}
+
+.gate {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.gate-card { width: min(460px, 100%); }
+
+.gate-card h1 { margin: 18px 0 0; font-size: 1.6rem; }
+
+.gate-card .field { margin-top: 16px; }
+
 .nav-btn.tool { margin-top: auto; }
 
 .nav-btn.tool[data-open="true"] {
@@ -216,7 +239,7 @@ h1 {
 
 label.field { display: grid; gap: 8px; font-weight: 700; }
 
-select, textarea, input[type="text"] {
+select, textarea, input[type="text"], input[type="password"] {
   width: 100%;
   border: 1px solid var(--line);
   background: #fff;

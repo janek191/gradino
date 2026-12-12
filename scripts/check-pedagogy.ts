@@ -3,6 +3,7 @@ import { asExerciseDraft } from "../lib/gemini";
 import { gradeAnswer } from "../lib/grade";
 import { readSession } from "../lib/insight";
 import { blankSkills, followUp, openingDirective, previewBranches } from "../lib/pedagogy";
+import { passwordMatches } from "../lib/team";
 import { boardsFor, placeAgainst, targetFor } from "../lib/teacher";
 
 const ids = ["a", "b", "c"];
@@ -111,5 +112,9 @@ assert.match(reading.strengths.join(" "), /Brüche vergleichen/);
 assert.match(reading.weaknesses.join(" "), /Dezimalzahlen/);
 assert.match(reading.pace, /40 Sekunden/);
 assert.match(reading.pace, /langsamer/);
+
+assert.equal(passwordMatches("GrAdIno"), true);
+assert.equal(passwordMatches("  GrAdIno  "), true);
+assert.equal(passwordMatches("falsch"), false);
 
 console.log("pedagogy ok");
