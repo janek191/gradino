@@ -9,56 +9,63 @@ export type TaskSpec = {
 };
 
 const HELP_RULE: Record<HelpLevel, string> = {
-  none: "Die Aufgabe steht für sich. Kein Beispiel, kein Satzanfang, kein Hinweis.",
+  none: "The task stands on its own. No example, no sentence starter, no hint.",
   light:
-    "Baue eine leichte Einstiegshilfe ein: ein vertrautes Beispiel oder den ersten Schritt in einem Halbsatz. Die gesuchte Antwort kommt darin nicht vor.",
+    "Add a light start: a familiar example or the first step in half a sentence. The answer being sought must not appear in it.",
   hint:
-    "Baue einen Hinweis ein: einen Satzanfang, einen Teilschritt oder ein kleines Muster. Das Muster darf nicht die gesuchte Antwort sein.",
+    "Add a hint: a sentence starter, one step, or a small pattern. The pattern must not be the answer being sought.",
   strong:
-    "Baue starke Förderung ein. Teile die Aufgabe in zwei kurze Schritte, oder stelle ein Mini-Beispiel daneben, das eine ANDERE Zahl oder ein ANDERES Wort benutzt, oder gib eine kurze Wortliste. Die Lösung selbst nenne nicht.",
+    "Add strong support. Split the task into two short steps, or put a mini-example beside it that uses a DIFFERENT number or a DIFFERENT word, or give a short word list. Do not name the solution.",
 };
 
 function styleRule(grade: number): string {
   if (grade <= 2) {
-    return "Stil Klasse 1–2: sehr kurze Sätze, vertraute Wörter, eine konkrete Situation, Du-Form. Keine Nebensätze. Kein Fachwort ohne ein unmittelbares Beispiel. Bevorzuge eine Auswahlaufgabe oder ein einzelnes Wort als Antwort.";
+    return "Style grades 1–2: very short sentences, familiar words, one concrete situation. No subordinate clauses. No technical word without an immediate example. Prefer a multiple-choice task or a single word as the answer.";
   }
   if (grade <= 4) {
-    return "Stil Klasse 3–4: kurze Sätze, Alltagssprache, Du-Form. Wenn ein neues Wort nötig ist, erkläre es im selben Satz.";
+    return "Style grades 3–4: short sentences, everyday language. If a new word is needed, explain it in the same sentence.";
   }
   if (grade <= 7) {
-    return "Stil Klasse 5–7: klare vollständige Sätze, Du-Form. Ein Fachwort ist erlaubt, mit einer kurzen Einordnung. Die Aufgabe bleibt an einem konkreten Fall.";
+    return "Style grades 5–7: clear complete sentences. One technical word is allowed, with a short gloss. The task stays on one concrete case.";
   }
-  return "Stil Klasse 8–10: sachliche Fachsprache dieser Stufe, genauer und knapper. Ein kurzer Transfer ist erlaubt. Der Ton ist nicht kindlich.";
+  return "Style grades 8–10: the subject language of this stage, precise and concise. A short transfer is allowed. The tone is not childish.";
 }
 
 function claimRule(grade: number, school: SchoolTypeId): string {
   if (grade <= 4) {
-    return "Klasse 1–4 folgt dem Grundschulniveau. Die Schulform ändert den Anspruch nicht.";
+    return "Grades 1–4 follow primary level. School type does not change the demand.";
   }
   if (school === "gymnasium") {
-    return "Gymnasium ab Klasse 5: etwas abstrakter und präziser. Ein kurzer Transfer ist erlaubt, wenn die Stufe das hergibt.";
+    return "Gymnasium from grade 5: a little more abstract and precise. A short transfer is allowed when the grade can carry it.";
   }
-  return "Realschule ab Klasse 5: konkret, alltagsnah, stärker angeleitet, kürzere Texte.";
+  return "Realschule from grade 5: concrete, close to everyday life, more guided, shorter texts.";
+}
+
+function languageRule(subject: SubjectId, grade: number): string {
+  if (subject === "deutsch") {
+    return `Subject German: write the exercise prompt and the choices in German, for grade ${grade} at a German school. Write comment, hint, and adaptationReason in English. In the German task, article and noun must agree.`;
+  }
+  if (subject === "englisch") {
+    return `Subject English: write the exercise in English for learners in grade ${grade} at a German school. comment, hint, and adaptationReason are also in English.`;
+  }
+  return "Write the exercise, the choices, comment, hint, and adaptationReason in English.";
 }
 
 function subjectRule(subject: SubjectId, grade: number): string {
-  if (subject === "englisch") {
-    return `Fach Englisch: Die Aufgabe selbst ist auf Englisch, passend für Lernende der Klasse ${grade} an einer deutschen Schule. Rückmeldungen und der Anpassungssatz bleiben auf Deutsch.`;
-  }
   if (subject === "biologie" && grade <= 4) {
-    return "Biologie in Klasse 1–4 meint altersgemäße Naturthemen, nicht die Fachsystematik der Sekundarstufe.";
+    return "Biology in grades 1–4 means age-appropriate nature topics, not secondary-school taxonomy.";
   }
   if (subject === "mathematik") {
-    return "Mathematik: Wenn die Antwort eine Zahl ist, setze den Aufgabentyp auf number. Sonst short oder mc.";
+    return "Mathematics: if the answer is a number, set the task type to number. Otherwise short or mc.";
   }
-  return "Die Aufgabe bleibt eng an dem genannten Thema.";
+  return "Keep the task tightly on the named topic.";
 }
 
 function typeRule(grade: number): string {
   if (grade <= 2) {
-    return "Aufgabentyp: meist mc mit genau 3 kurzen Wahlmöglichkeiten, sonst short für ein einzelnes Wort. number nur, wenn wirklich eine Zahl gefragt ist.";
+    return "Task type: usually mc with exactly 3 short choices, otherwise short for a single word. number only when a number is really required.";
   }
-  return "Aufgabentyp: mc mit genau 3 oder 4 Wahlmöglichkeiten, short für eine kurze Antwort, oder number für eine Zahl.";
+  return "Task type: mc with exactly 3 or 4 choices, short for a short answer, or number for a number.";
 }
 
 export function sharedRules(input: {
@@ -75,42 +82,42 @@ export function sharedRules(input: {
     input.recentPrompts.length > 0
       ? input.recentPrompts.map((prompt) => `- ${prompt}`).join("\n")
       : "- noch keine";
-  const bias = input.bias.trim() || "Keine zusätzliche Anweisung.";
+  const bias = input.bias.trim() || "No extra instruction.";
 
   return [
-    "Du schreibst die nächste Hausaufgabe für GrAdIno. Sie ist individuell für diesen Schüler, kein weiteres Tool für die Stunde.",
-    "Antworte nur mit JSON nach dem vorgegebenen Schema.",
-    `Bundesland: ${input.state}. Schulform: ${schoolLabel(input.school)}. Klasse: ${input.grade}. Fach: ${subjectLabel(input.subject)}.`,
+    "You write the next individual homework for GrAdIno. It is not another tool for the lesson.",
+    "Reply only with JSON that matches the given schema.",
+    `State: ${input.state}. School type: ${schoolLabel(input.school)}. Grade: ${input.grade}. Subject: ${subjectLabel(input.subject)}.`,
     claimRule(input.grade, input.school),
-    `Formuliere so, wie Aufgaben in ${input.state} in dieser Schulform üblich klingen. Die Themenliste bleibt verbindlich.`,
+    languageRule(input.subject, input.grade),
+    `Write the way tasks usually sound in ${input.state} for this school type. The topic list is binding.`,
     styleRule(input.grade),
     subjectRule(input.subject, input.grade),
     typeRule(input.grade),
-    "Nenne die richtige Antwort nirgends im Aufgabentext und markiere sie nicht in den Wahlmöglichkeiten. Das Feld solution ist die einzige Stelle für die erwartete Antwort.",
-    "Rechne eine Zahlenaufgabe nach, bevor du solution setzt. solution muss zur Aufgabe passen.",
-    "Bei mc ist solution exakt eine der Wahlmöglichkeiten.",
-    "Korrektes Deutsch: Artikel und Nomen passen zusammen, zum Beispiel „einen 5-Euro-Schein“, nicht „eine 5-Euro-Schein“.",
-    "Bei number ist solution nur die Zahl oder ein Bruch wie 3/8. Keine Einheit und kein Satz.",
-    "Kommentare sind ein Satz, auf Deutsch, ohne die Lösung.",
-    "Der Anpassungssatz ist ein Satz auf Deutsch. Er nennt das Thema und die Art der Hilfe.",
-    "Wenn die Anweisung oder die Datei ein Thema außerhalb der Liste verlangt, bleibe in der Liste und sage das im Anpassungssatz.",
-    "Was unter „Die Hausaufgabe soll enthalten“ steht, ist der Inhalt. Bleib in der Themenliste. Priorität und Datei ändern die Auswahl nur innerhalb dieser Liste.",
-    `Anweisung der Lehrkraft: ${bias}`,
-    "Beispiel-Lehrplan, Themen mit IDs:",
+    "Never put the correct answer in the prompt, and do not mark it in the choices. The solution field is the only place for the expected answer.",
+    "Check a number task before you set solution. solution must match the task.",
+    "For mc, solution is exactly one of the choices.",
+    "For number, solution is only the number or a fraction such as 3/8. No unit and no sentence.",
+    "comment is one English sentence and does not reveal the solution.",
+    "adaptationReason is one English sentence. It names the topic and the kind of help.",
+    "If the instruction or the file asks for a topic outside the list, stay inside the list and say so in adaptationReason.",
+    "Text under “The homework should contain” is the content. Stay inside the topic list. Priority and file only steer the choice inside that list.",
+    `Teacher instruction: ${bias}`,
+    "Example curriculum, topics with ids:",
     topicLines,
-    "Diese Aufgaben wurden schon gestellt und dürfen nicht wiederholt werden:",
+    "These tasks were already set and must not be repeated:",
     recent,
   ].join("\n");
 }
 
 export function describeTask(spec: TaskSpec): string {
   return [
-    `Thema-ID: ${spec.directive.topicId}`,
-    `Thema: ${spec.topicLabel}`,
-    `Hilfe: ${HELP_LABEL[spec.directive.helpLevel]}. ${HELP_RULE[spec.directive.helpLevel]}`,
+    `Topic id: ${spec.directive.topicId}`,
+    `Topic: ${spec.topicLabel}`,
+    `Help: ${HELP_LABEL[spec.directive.helpLevel]}. ${HELP_RULE[spec.directive.helpLevel]}`,
     spec.directive.movedOn
-      ? "Das Thema wechselt, weil das vorige Thema zweimal richtig war."
-      : "Bleibe bei diesem Thema.",
+      ? "Change topic, because the previous topic was correct twice."
+      : "Stay on this topic.",
   ].join("\n");
 }
 
@@ -124,37 +131,37 @@ export function firstPrompt(input: {
   lockedTopicId: string | null;
 }): string {
   const choice = input.lockedTopicId
-    ? `Die Thema-ID muss genau ${input.lockedTopicId} sein.`
-    : "Wähle die Thema-ID aus der Liste, die zur Anweisung der Lehrkraft am besten passt. Wenn keine Anweisung ein Thema nennt, nimm die erste ID der Liste.";
+    ? `The topic id must be exactly ${input.lockedTopicId}.`
+    : "Choose the topic id from the list that best matches the teacher instruction. If no instruction names a topic, take the first id in the list.";
   return [
     sharedRules({ ...input, recentPrompts: [] }),
-    "Das ist die erste Aufgabe. Es gibt noch keine Schülerantwort.",
-    "Hilfe: kleine Einstiegshilfe. " + HELP_RULE.light,
+    "This is the first task. There is no student answer yet.",
+    "Help: a small start. " + HELP_RULE.light,
     choice,
-    "Setze solution auf die richtige Antwort. adaptationReason erklärt in einem deutschen Satz den Start und die Hilfe.",
+    "Set solution to the correct answer. adaptationReason is one English sentence about the start and the help.",
   ].join("\n\n");
 }
 
 export function hintPrompt(input: { prompt: string; answer: string; solution: string }): string {
   return [
-    "Die Antwort war beim ersten Versuch falsch. Die Aufgabe bleibt dieselbe.",
-    `Aufgabe: ${input.prompt}`,
-    `Falsche Antwort: ${input.answer}`,
-    `Richtige Lösung, nur für dich, nicht in den Tipp schreiben: ${input.solution}`,
-    "Schreibe einen kurzen Tipp auf Deutsch. Er nennt den nächsten Schritt oder ein Muster mit anderen Zahlen.",
-    "Der Tipp enthält die Lösung nicht und keine Lösungszahl.",
+    "The answer was wrong on the first try. The task stays the same.",
+    `Task: ${input.prompt}`,
+    `Wrong answer: ${input.answer}`,
+    `Correct solution, for you only, do not write it into the hint: ${input.solution}`,
+    "Write a short hint in English. It names the next step or a pattern with different numbers.",
+    "The hint does not contain the solution and no solution number.",
   ].join("\n");
 }
 
 export function sameMeaningPrompt(input: { prompt: string; answer: string; solution: string }): string {
   return [
-    "Entscheide, ob die Schülerantwort dasselbe meint wie die erwartete Lösung.",
-    "Gleiche Zahlen in anderer Schreibweise gelten als gleich, zum Beispiel 8 und 8,0 oder 1/2 und 0,5.",
-    "Eine zusätzliche Einheit oder ein Artikel ändert die Antwort nicht.",
-    `Aufgabe: ${input.prompt}`,
-    `Erwartete Lösung: ${input.solution}`,
-    `Schülerantwort: ${input.answer}`,
-    "same ist true, wenn beides dasselbe meint, sonst false.",
+    "Decide whether the student answer means the same as the expected solution.",
+    "The same number in another spelling counts as equal, for example 8 and 8.0 or 1/2 and 0.5.",
+    "An extra unit or an article does not change the answer.",
+    `Task: ${input.prompt}`,
+    `Expected solution: ${input.solution}`,
+    `Student answer: ${input.answer}`,
+    "same is true when both mean the same thing, otherwise false.",
   ].join("\n");
 }
 
@@ -168,16 +175,16 @@ function briefContext(input: {
   recentPrompts: string[];
 }): string {
   const topics = input.topics.map((topic) => `${topic.id} ${topic.label}`).join("; ");
-  const recent = input.recentPrompts.slice(-2).join(" | ") || "keine";
+  const recent = input.recentPrompts.slice(-2).join(" | ") || "none";
   return [
-    `Klasse ${input.grade}, Fach ${subjectLabel(input.subject)}, ${input.state}, ${schoolLabel(input.school)}.`,
+    `Grade ${input.grade}, subject ${subjectLabel(input.subject)}, ${input.state}, ${schoolLabel(input.school)}.`,
+    languageRule(input.subject, input.grade),
     styleRule(input.grade),
     claimRule(input.grade, input.school),
-    `Themen: ${topics}`,
-    `Anweisung: ${input.bias.trim() || "keine"}`,
-    `Nicht wiederholen: ${recent}`,
-    "Antworte als JSON. solution ist nur die richtige Antwort und steht nicht im Aufgabentext.",
-    "Korrektes Deutsch: Artikel und Nomen passen zusammen.",
+    `Topics: ${topics}`,
+    `Instruction: ${input.bias.trim() || "none"}`,
+    `Do not repeat: ${recent}`,
+    "Reply as JSON. solution is only the correct answer and does not appear in the prompt.",
   ].join("\n");
 }
 
@@ -194,16 +201,16 @@ export function taskPrompt(input: {
   chosen?: boolean;
 }): string {
   const lead = input.chosen
-    ? "Die lernende Person hat dieses Thema selbst gewählt. Stelle eine neue Aufgabe nur dazu. Nicht bewerten, was davor war."
+    ? "The learner chose this topic. Set a new task only on it. Do not judge what came before."
     : input.easier
-      ? "Die vorige Aufgabe wurde zweimal falsch beantwortet. Stelle eine einfachere neue Aufgabe zum selben Thema. Mehr Hilfe: zwei kurze Schritte oder ein Mini-Beispiel mit anderen Zahlen. Die Lösung der neuen Aufgabe nenne nicht im Text."
-      : "Die vorige Antwort war richtig. Stelle die nächste Aufgabe.";
+      ? "The previous task was answered wrong twice. Set an easier new task on the same topic. More help: two short steps or a mini-example with different numbers. Do not name the solution of the new task in the text."
+      : "The previous answer was correct. Set the next task.";
   return [
     briefContext(input),
     lead,
     describeTask(input.spec),
-    "Setze solution auf die richtige Antwort dieser neuen Aufgabe.",
-    "adaptationReason ist ein deutscher Satz und nennt Thema und Hilfe, ohne die Lösung.",
+    "Set solution to the correct answer of this new task.",
+    "adaptationReason is one English sentence and names the topic and the help, without the solution.",
   ].join("\n\n");
 }
 
@@ -213,16 +220,16 @@ export function insightPrompt(input: {
   lines: string[];
 }): string {
   return [
-    "Du formulierst eine kurze Einschätzung für die lernende Person. Du erfindest nichts.",
+    "You write a short learning picture for the learner. You invent nothing.",
     styleRule(input.grade),
-    `Klasse ${input.grade}, Fach ${subjectLabel(input.subject)}.`,
-    "Nur diese abgeschlossenen Aufgaben:",
+    `Grade ${input.grade}, subject ${subjectLabel(input.subject)}.`,
+    "Only these finished tasks:",
     ...input.lines,
-    "Antworte als JSON mit strengths, weaknesses und pace.",
-    "strengths: ein Satz nur zu Themen mit mindestens einer richtigen Antwort. Wenn es keine gibt, sag das.",
-    "weaknesses: ein Satz nur zu Themen mit einer falschen Antwort oder auffällig langer Zeit. Wenn die Runde dafür zu kurz ist, sag das.",
-    "pace: ein Satz zur Zeit in Sekunden, bezogen auf die genannten Werte.",
-    "Keine Musterlösung, keine neue Aufgabe, kein Thema, das nicht oben steht.",
+    "Reply as JSON with strengths, weaknesses, and pace. All three sentences are in English.",
+    "strengths: one sentence only about topics with at least one correct answer. If there are none, say so.",
+    "weaknesses: one sentence only about topics with a wrong answer or a noticeably long time. If the round is too short for that, say so.",
+    "pace: one sentence about time in seconds, using the values given.",
+    "No model solution, no new task, no topic that is not listed above.",
   ].join("\n");
 }
 

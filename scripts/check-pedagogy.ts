@@ -92,12 +92,12 @@ const mathBoard = boardsFor(
 assert.equal(mathBoard?.points.length, 2);
 assert.ok((mathBoard?.points[1]?.score ?? 0) > (mathBoard?.points[0]?.score ?? 0));
 assert.equal(mathBoard?.points[0]?.at, "2026-12-10T10:00:00.000Z");
-assert.equal(mathBoard?.points[0]?.topicLabel, "Zahlen bis 100");
+assert.equal(mathBoard?.points[0]?.topicLabel, "Numbers to 100");
 assert.equal(mathBoard?.points[0]?.rating, "schlecht");
 assert.equal(mathBoard?.points[1]?.rating, "gut");
 
 const empty = readSession([], labels);
-assert.match(empty.pace, /Noch keine abgeschlossene Aufgabe/);
+assert.match(empty.pace, /No finished task yet/);
 
 const reading = readSession(
   [
@@ -110,8 +110,8 @@ const reading = readSession(
 assert.equal(reading.topics[0]?.medianSeconds, 11);
 assert.match(reading.strengths.join(" "), /Brüche vergleichen/);
 assert.match(reading.weaknesses.join(" "), /Dezimalzahlen/);
-assert.match(reading.pace, /40 Sekunden/);
-assert.match(reading.pace, /langsamer/);
+assert.match(reading.pace, /40 seconds/);
+assert.match(reading.pace, /slower/);
 
 assert.equal(passwordMatches("GrAdIno"), true);
 assert.equal(passwordMatches("  GrAdIno  "), true);

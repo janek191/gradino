@@ -74,18 +74,18 @@ function modelUnavailable(status: number): boolean {
 export function germanGeminiError(status: number, body: unknown): string {
   const blob = JSON.stringify(body ?? "").toLowerCase();
   if (status === 429 || blob.includes("resource_exhausted") || blob.includes("quota")) {
-    return "Das kostenlose Limit bei Gemini ist erreicht. Warte einen Moment oder prüfe das Kontingent in Google AI Studio. Jede Aufgabe verbraucht eine Anfrage.";
+    return "The free Gemini limit is used up. Wait a moment, or check the quota in Google AI Studio. Each task uses one request.";
   }
   if (status === 503 || blob.includes("high demand") || blob.includes("unavailable")) {
-    return "Gemini ist gerade überlastet. Warte einen Moment und versuch es noch einmal.";
+    return "Gemini is busy right now. Wait a moment and try again.";
   }
   if (status === 404 || blob.includes("not_found") || blob.includes("is not found")) {
-    return "Keines der Modelle hat geantwortet. Der Betreiber kann GEMINI_MODEL prüfen.";
+    return "None of the models answered. The operator can check GEMINI_MODEL.";
   }
   if (status === 401 || status === 403 || blob.includes("api key") || blob.includes("api_key")) {
-    return "Der Gemini-Schlüssel wurde abgelehnt.";
+    return "The Gemini key was rejected.";
   }
-  return "Die Verbindung zu Gemini ist gerade nicht gelungen. Versuch es noch einmal.";
+  return "The connection to Gemini failed just now. Try again.";
 }
 
 export async function generateJson(input: {
@@ -158,9 +158,9 @@ async function callOnce(
       signal: AbortSignal.timeout(20_000),
     });
   } catch (error) {
-    const note = error instanceof Error && error.name === "TimeoutError" ? "Zeitlimit von 20 Sekunden." : "Netzwerkfehler.";
+    const note = error instanceof Error && error.name === "TimeoutError" ? "Timed out after 20 seconds." : "Network error.";
     input.logs.push(entry(input, model, Date.now() - started, 0, false, note));
-    throw new GeminiRequestError(504, "Gemini hat zu lange gebraucht. Versuch es noch einmal.", input.logs);
+    throw new GeminiRequestError(504, "Gemini took too long. Try again.", input.logs);
   }
 
   const payload = (await response.json().catch(() => null)) as {
@@ -181,8 +181,8 @@ async function callOnce(
   const text = payload?.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
   const parsed = parseModelJson(text);
   if (parsed === null) {
-    input.logs.push(entry(input, model, ms, 200, false, "Antwort kam an, war aber kein lesbares JSON.", usage));
-    throw new GeminiRequestError(502, "Gemini hat keine lesbare Aufgabe geliefert. Versuch es noch einmal.", input.logs);
+    input.logs.push(entry(input, model, ms, 200, false, "The reply arrived, but it was not readable JSON.", usage));
+    throw new GeminiRequestError(502, "Gemini did not return a readable task. Try again.", input.logs);
   }
   input.logs.push(
     entry(
@@ -191,7 +191,7 @@ async function callOnce(
       ms,
       200,
       true,
-      replacement ? "Ersatzmodell. Das vorherige Modell hat nicht geantwortet." : "Antwort ist da.",
+      replacement ? "Backup model. The previous model did not answer." : "Reply received.",
       usage,
     ),
   );
@@ -267,18 +267,18 @@ function matchingChoice(choices: string[], solution: string): string | null {
 }
 
 export function exerciseDraftNote(value: unknown): string {
-  if (!value || typeof value !== "object") return "Die Antwort war kein Aufgabenobjekt.";
+  if (!value || typeof value !== "object") return "The reply was not a task.";
   const prompt = "prompt" in value && typeof value.prompt === "string" ? value.prompt.trim() : "";
   const solution = "solution" in value && typeof value.solution === "string" ? value.solution.trim() : "";
   const type = "type" in value ? value.type : "";
   const choices = uniqueChoices("choices" in value && Array.isArray(value.choices) ? value.choices : []);
-  if (prompt.length < 8) return "Der Aufgabentext war zu kurz.";
-  if (!solution) return "Es fehlte die Lösung.";
-  if ((type === "mc" || choices.length >= 3) && choices.length < 3) return "Es waren zu wenige Wahlmöglichkeiten.";
+  if (prompt.length < 8) return "The task text was too short.";
+  if (!solution) return "The solution was missing.";
+  if ((type === "mc" || choices.length >= 3) && choices.length < 3) return "There were too few choices.";
   if ((type === "mc" || choices.length >= 3) && !matchingChoice(choices, solution)) {
-    return "Die Lösung passte zu keiner Wahlmöglichkeit.";
+    return "The solution matched none of the choices.";
   }
-  return "Die Aufgabe ließ sich nicht verwenden.";
+  return "The task could not be used.";
 }
 
 export function asExerciseDraft(

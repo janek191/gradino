@@ -209,10 +209,10 @@ export default function HomePage() {
       if (caught instanceof TurnFailed && caught.logs.length > 0) {
         setLogs((current) => [...caught.logs].reverse().concat(current).slice(0, 40));
       }
-      const message = caught instanceof Error ? caught.message : "Die Verbindung ist fehlgeschlagen.";
+      const message = caught instanceof Error ? caught.message : "The connection failed.";
       setError(
-        message.includes("keine lesbare Aufgabe")
-          ? "Die nächste Aufgabe kam nicht an. Deine Antwort bleibt stehen. Versuch es noch einmal."
+        message.includes("readable task")
+          ? "The next task did not arrive. Your answer stays. Try again."
           : message,
       );
     } finally {
@@ -237,7 +237,7 @@ export default function HomePage() {
       if ((caught instanceof TurnFailed || caught instanceof GeminiRequestError) && caught.logs.length > 0) {
         setLogs((current) => [...caught.logs].reverse().concat(current).slice(0, 40));
       }
-      setFileError(caught instanceof Error ? caught.message : "Die Datei ließ sich nicht lesen.");
+      setFileError(caught instanceof Error ? caught.message : "The file could not be read.");
     } finally {
       setFileBusy(false);
     }
@@ -332,27 +332,27 @@ export default function HomePage() {
     pendingSeconds.current = null;
   }
 
-  const today = new Intl.DateTimeFormat("de-DE", {
+  const today = new Intl.DateTimeFormat("en-GB", {
     weekday: "long",
     day: "numeric",
     month: "long",
   }).format(new Date());
   const pageTitle =
     step === "setup"
-      ? "Fach und Klasse"
+      ? "Subject and grade"
       : step === "bias"
-        ? "Inhalt"
+        ? "Content"
         : step === "done"
-          ? "Lernbild"
+          ? "Learning picture"
           : step === "teacher"
-            ? "Lehrer-Dashboard"
-            : "Hausaufgabe";
+            ? "Teacher view"
+            : "Homework";
   const roundRunning = Boolean(exercise);
 
   if (!ready) {
     return (
       <main className="shell">
-        <p className="loading">GrAdIno wird geladen …</p>
+        <p className="loading">GrAdIno is loading…</p>
       </main>
     );
   }
@@ -365,21 +365,21 @@ export default function HomePage() {
             <img className="dino" src={publicPath("/dino.png")} alt="" />
             <img className="word" src={publicPath("/wordmark.png")} alt="GrAdIno" />
           </div>
-          <h1>Team-Zugang</h1>
+          <h1>Team access</h1>
           <form
             onSubmit={(event) => {
               event.preventDefault();
               if (!passwordMatches(doorPassword)) {
-                setDoorError("Das Passwort stimmt nicht.");
+                setDoorError("That password is not right.");
                 return;
               }
               localStorage.setItem(DOOR_KEY, "1");
               setUnlocked(true);
             }}
           >
-            <p className="lede">Gib das Passwort ein, das du von Janek bekommen hast. Danach bleibt es in diesem Browser gespeichert.</p>
+            <p className="lede">Enter the password you got from Janek. After that it stays in this browser.</p>
             <label className="field">
-              Passwort
+              Password
               <input
                 type="password"
                 value={doorPassword}
@@ -394,7 +394,7 @@ export default function HomePage() {
             ) : null}
             <div className="actions">
               <button type="submit" className="primary" disabled={doorPassword.trim().length === 0}>
-                Weiter
+                Continue
               </button>
             </div>
           </form>
@@ -411,26 +411,26 @@ export default function HomePage() {
           <img className="word" src={publicPath("/wordmark.png")} alt="GrAdIno" />
         </div>
         <div className="how">
-          <p>So geht's</p>
+          <p>How it works</p>
           <ol>
-            <li>Fach und Klasse wählen.</li>
-            <li>Aufschreiben, was die Hausaufgabe enthalten soll. Eine Datei geht auch.</li>
-            <li>In der Hausaufgabe antworten. Rechts ein Thema anklicken, um zu wechseln.</li>
-            <li>Unter Lehrkraft siehst du, wo die Lücken liegen. Die Hausaufgabe meldet das sonst nicht zurück.</li>
+            <li>Choose subject and grade.</li>
+            <li>Write what the homework should contain. A file works too.</li>
+            <li>Answer the homework. Click a topic on the right to switch.</li>
+            <li>Under Teacher you see where the gaps are. Homework does not report that back on its own.</li>
           </ol>
           <p className="fine">
-            Wer weniger kann, bekommt mehr Hilfe in der Aufgabe. Nicht jedes Kind hat Nachhilfe oder Unterstützung zu
-            Hause. Deine Sitzung bleibt in diesem Browser. Das Team sieht sie nicht.
+            A learner who can do less gets more help inside the task. Not every child has tutoring or help at home.
+            Your session stays in this browser. The team does not see it.
           </p>
         </div>
-        <nav className="side-nav" aria-label="Bereiche">
+        <nav className="side-nav" aria-label="Sections">
           <button type="button" className="nav-btn" data-active={step === "setup"} onClick={() => setStep("setup")}>
             <NavIcon name="book" />
-            Fach
+            Subject
           </button>
           <button type="button" className="nav-btn" data-active={step === "bias"} onClick={() => setStep("bias")}>
             <NavIcon name="note" />
-            Inhalt
+            Content
           </button>
           <button
             type="button"
@@ -440,16 +440,16 @@ export default function HomePage() {
             onClick={() => roundRunning && setStep("practice")}
           >
             <NavIcon name="practice" />
-            Hausaufgabe
+            Homework
           </button>
           <button type="button" className="nav-btn" data-active={step === "teacher"} onClick={() => setStep("teacher")}>
             <NavIcon name="board" />
-            Lehrkraft
+            Teacher
           </button>
         </nav>
         <button type="button" className="nav-btn tool" data-open={logOpen} onClick={() => setLogOpen((open) => !open)}>
           <NavIcon name="log" />
-          Protokoll
+          Log
         </button>
       </aside>
       <div className="workspace">
@@ -460,8 +460,8 @@ export default function HomePage() {
           </div>
           <div className="account">
             <div>
-              <strong>Gast</strong>
-              <span>Klasse {selection.grade}</span>
+              <strong>Guest</strong>
+              <span>Grade {selection.grade}</span>
             </div>
             <span className="avatar" aria-hidden="true">
               G
@@ -472,12 +472,12 @@ export default function HomePage() {
       {step === "setup" ? (
         <section className="panel">
           <p className="lede">
-            Die nächste Hausaufgabe wird individuell. Zuerst die Klasse. Ab Klasse 5 kommt die Schulform dazu. Danach
-            kannst du eine Priorität dazuschreiben.
+            The next homework is individual. First the grade. From grade 5 the school type is added. Then you can say
+            what the homework should contain.
           </p>
           <div className="form-grid">
             <div>
-              <strong>Klasse</strong>
+              <strong>Grade</strong>
               <div className="grades" style={{ marginTop: 8 }}>
                 {Array.from({ length: 10 }, (_, index) => index + 1).map((grade) => (
                   <button
@@ -494,7 +494,7 @@ export default function HomePage() {
             </div>
             {selection.grade >= 5 ? (
               <div>
-                <strong>Schulform</strong>
+                <strong>School type</strong>
                 <div className="choices" style={{ marginTop: 8 }}>
                   {SCHOOL_TYPES.map((school) => (
                     <button
@@ -511,7 +511,7 @@ export default function HomePage() {
               </div>
             ) : null}
             <label className="field">
-              Bundesland
+              State
               <select
                 value={selection.bundesland}
                 onChange={(event) =>
@@ -529,7 +529,7 @@ export default function HomePage() {
               </select>
             </label>
             <div>
-              <strong>Fach</strong>
+              <strong>Subject</strong>
               <div className="choices" style={{ marginTop: 8 }}>
                 {SUBJECTS.map((subject) => (
                   <button
@@ -546,12 +546,12 @@ export default function HomePage() {
             </div>
           </div>
           <p className="warning">
-            Nutze keine echten Namen oder Antworten aus der Schule. Im kostenlosen Gemini-Tarif kann Google Eingaben
-            zur Produktverbesserung nutzen. Aufgaben und Einschätzungen können falsch sein.
+            Do not use real names or answers from school. On the free Gemini tier, Google may use inputs to improve its
+            products. Tasks and judgements can be wrong.
           </p>
           <div className="actions">
             <button type="button" className="primary" onClick={() => setStep("bias")}>
-              Weiter zum Inhalt
+              Continue to content
             </button>
           </div>
         </section>
@@ -561,14 +561,14 @@ export default function HomePage() {
         <section className="panel">
           <p className="eyebrow">
             {selection.bundesland}
-            {selection.grade >= 5 ? ` · ${schoolLabel(selection.schoolType)}` : ""} · Klasse {selection.grade} ·{" "}
+            {selection.grade >= 5 ? ` · ${schoolLabel(selection.schoolType)}` : ""} · Grade {selection.grade} ·{" "}
             {subjectLabel(selection.subject)}
           </p>
           <p className="lede">
-            Diese Themen sind im Prototyp hinterlegt. Es ist kein amtlicher Lehrplan von {selection.bundesland}.
+            These topics are built into the prototype. This is not an official {selection.bundesland} syllabus.
             {selection.grade >= 5
-              ? "Bundesland und Schulform ändern den Anspruch und die Formulierung der Aufgaben."
-              : "Das Bundesland ändert die Formulierung. Klasse 1–4 folgt dem Grundschulniveau."}
+              ? " State and school type change the demand and the wording of the tasks."
+              : " The state changes the wording. Grades 1–4 follow primary level."}
           </p>
           <div className="topics">
             {topics.map((topic) => (
@@ -578,35 +578,35 @@ export default function HomePage() {
             ))}
           </div>
           {selection.grade <= 4 ? (
-            <p className="note">Klasse 1–4 folgt dem Grundschulniveau. Die Schulform prägt den Anspruch ab Klasse 5.</p>
+            <p className="note">Grades 1–4 follow primary level. School type shapes the demand from grade 5.</p>
           ) : null}
           {selection.subject === "biologie" && selection.grade <= 4 ? (
-            <p className="note">Biologie ist in diesen Klassen als altersgemäße Naturthemen gefasst.</p>
+            <p className="note">Biology in these grades is age-appropriate nature, not secondary-school biology.</p>
           ) : null}
           {selection.subject === "englisch" && selection.grade <= 2 ? (
-            <p className="note">Englisch in Klasse 1–2 sind einzelne Wörter und sehr kurze Aufgaben.</p>
+            <p className="note">English in grades 1–2 is single words and very short tasks.</p>
           ) : null}
           <label className="field" style={{ marginTop: 22 }}>
-            Was die Hausaufgabe enthalten soll
+            What the homework should contain
             <textarea
               value={homework}
               maxLength={1200}
-              placeholder="Zum Beispiel: Brüche vergleichen und kürzen. Zwei Aufgaben aus dem Alltag. Keine Textaufgaben über eine Seite."
+              placeholder="For example: compare and simplify fractions. Two everyday tasks. No word problems longer than a page."
               onChange={(event) => setHomework(event.target.value)}
             />
           </label>
           <label className="field" style={{ marginTop: 22 }}>
-            Priorität, optional
+            Priority, optional
             <textarea
               value={bias}
               maxLength={600}
-              placeholder="Zum Beispiel: kurze Sätze. Oder: erst das Vergleichen, dann das Kürzen."
+              placeholder="For example: short sentences. Or: compare first, then simplify."
               onChange={(event) => setBias(event.target.value)}
             />
           </label>
           <div className="file-box">
             <label className="secondary file-pick">
-              {fileBusy ? "Gemini liest …" : "Datei lesen lassen"}
+              {fileBusy ? "Gemini is reading…" : "Have a file read"}
               <input
                 type="file"
                 accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,application/pdf,image/png,image/jpeg,image/webp,text/plain"
@@ -619,7 +619,7 @@ export default function HomePage() {
               />
             </label>
             <p className="fine">
-              PDF, Bild oder Textdatei bis 8 MB. Gemini liest Themen und Priorität. Keine echten Schülerdaten.
+              PDF, image, or text up to 8 MB. Gemini reads topics and priority. No real pupil data.
             </p>
             {fileName && material ? (
               <div className="file-read">
@@ -634,7 +634,7 @@ export default function HomePage() {
                     setFileError(null);
                   }}
                 >
-                  Datei entfernen
+                  Remove file
                 </button>
               </div>
             ) : null}
@@ -642,10 +642,10 @@ export default function HomePage() {
           </div>
           <div className="actions">
             <button type="button" className="secondary" onClick={() => setStep("setup")}>
-              Zurück
+              Back
             </button>
             <button type="button" className="primary" onClick={startPractice} disabled={loading || fileBusy}>
-              Hausaufgabe starten
+              Start homework
             </button>
           </div>
         </section>
@@ -657,30 +657,29 @@ export default function HomePage() {
             {step === "done" ? (
               <>
                 <p className="lede">
-                  Rechts stehen Zeit, Treffer und die Formulierung von Gemini. Der Stand bleibt nur in diesem Tab. Eine
-                  Einschätzung kann falsch sein.
+                  On the right are time, hits, and Gemini’s wording. The record stays in this tab only. A judgement can be
+                  wrong.
                 </p>
                 <div className="actions">
                   <button type="button" className="primary" onClick={reset}>
-                    Neue Auswahl
+                    New selection
                   </button>
                 </div>
               </>
             ) : (
               <>
                 <p className="eyebrow">
-                  Klasse {selection.grade} · {subjectLabel(selection.subject)}
+                  Grade {selection.grade} · {subjectLabel(selection.subject)}
                 </p>
                 <p className="note">
-                  Wer weniger kann, bekommt mehr Hilfe in der Aufgabe. Nicht jedes Kind hat Nachhilfe oder jemanden zu
-                  Hause.
+                  A learner who can do less gets more help inside the task. Not every child has tutoring or someone at home.
                 </p>
                 {feedback ? (
                   <div className="feedback" data-correct={feedback.correct}>
-                    <strong>{feedback.correct ? "Das passt." : "Noch nicht ganz."}</strong>
-                    <p>Deine Antwort: {feedback.answer}</p>
+                    <strong>{feedback.correct ? "That fits." : "Not quite."}</strong>
+                    <p>Your answer: {feedback.answer}</p>
                     <p>{feedback.comment}</p>
-                    {feedback.gradedBy === "model" ? <p>Bei einem freien Text kann die Einschätzung danebenliegen.</p> : null}
+                    {feedback.gradedBy === "model" ? <p>On a free-text answer the judgement can be off.</p> : null}
                   </div>
                 ) : null}
                 {error ? (
@@ -693,7 +692,7 @@ export default function HomePage() {
                         disabled={loading || !pending}
                         onClick={() => pending && void callApi(pending)}
                       >
-                        Nochmal versuchen
+                        Try again
                       </button>
                     </div>
                   </div>
@@ -701,7 +700,7 @@ export default function HomePage() {
                 {loading ? (
                   <div className="loading">
                     <img src={publicPath("/dino.png")} alt="" />
-                    <span>{exercise ? "GrAdIno schaut sich die Antwort an …" : "GrAdIno stellt die Aufgabe …"}</span>
+                    <span>{exercise ? "GrAdIno is looking at the answer…" : "GrAdIno is setting the task…"}</span>
                   </div>
                 ) : null}
                 {exercise ? (
@@ -709,7 +708,7 @@ export default function HomePage() {
                     <p className="task" data-band={band(selection.grade)}>
                       {exercise.prompt}
                     </p>
-                    {exercise.hint ? <p className="tip">Tipp: {exercise.hint}</p> : null}
+                    {exercise.hint ? <p className="tip">Hint: {exercise.hint}</p> : null}
                     <span className="help">{HELP_LABEL[exercise.helpLevel]}</span>
                     {exercise.type === "mc" ? (
                       <div>
@@ -727,7 +726,7 @@ export default function HomePage() {
                       </div>
                     ) : (
                       <label className="field" style={{ marginTop: 16 }}>
-                        Deine Antwort
+                        Your answer
                         <input
                           type="text"
                           inputMode={exercise.type === "number" ? "decimal" : "text"}
@@ -742,10 +741,10 @@ export default function HomePage() {
                     {adaptationReason ? <p className="reason">{adaptationReason}</p> : null}
                     <div className="actions">
                       <button type="button" className="primary" disabled={loading || !answer.trim()} onClick={submitAnswer}>
-                        Antwort prüfen
+                        Check answer
                       </button>
                       <button type="button" className="quiet" onClick={() => setStep("done")}>
-                        Beenden
+                        Finish
                       </button>
                     </div>
                   </>
@@ -772,30 +771,30 @@ export default function HomePage() {
       {logOpen ? (
       <section className="log-panel">
         <div className="log-head">
-          <p className="eyebrow">Gemini-Protokoll</p>
+          <p className="eyebrow">Gemini log</p>
           <button type="button" className="quiet" onClick={() => setLogOpen(false)}>
-            Zuklappen
+            Collapse
           </button>
         </div>
         {logs.length === 0 ? (
-            <p className="lede">Noch kein Aufruf. Hier erscheinen Modell, Dauer, Status und was Gemini geliefert hat.</p>
+            <p className="lede">No call yet. Model, duration, status, and what Gemini returned show up here.</p>
           ) : (
             <div className="log-list">
               {logs.map((entry, index) => (
                 <article className="log-row" data-ok={entry.ok} key={`${entry.at}-${entry.action}-${index}`}>
                   <header>
                     <strong>{entry.action}</strong>
-                    <span>{entry.ok ? "ok" : "Fehler"}</span>
+                    <span>{entry.ok ? "ok" : "Error"}</span>
                     <span>{entry.ms} ms</span>
                     <span>{entry.model}</span>
                   </header>
                   <p>{entry.note}</p>
                   <small>
-                    {new Date(entry.at).toLocaleTimeString("de-DE")}
+                    {new Date(entry.at).toLocaleTimeString("en-GB")}
                     {entry.status ? ` · HTTP ${entry.status}` : ""}
-                    {entry.tokensIn !== null ? ` · ${entry.tokensIn} Token rein` : ""}
-                    {entry.tokensOut !== null ? ` · ${entry.tokensOut} Token raus` : ""}
-                    {entry.promptChars ? ` · ${entry.promptChars} Zeichen Prompt` : ""}
+                    {entry.tokensIn !== null ? ` · ${entry.tokensIn} tokens in` : ""}
+                    {entry.tokensOut !== null ? ` · ${entry.tokensOut} tokens out` : ""}
+                    {entry.promptChars ? ` · ${entry.promptChars} prompt characters` : ""}
                   </small>
                 </article>
               ))}

@@ -165,16 +165,16 @@ function helpFor(skill: Skill): HelpLevel {
 }
 
 export const HELP_LABEL: Record<HelpLevel, string> = {
-  none: "Ohne extra Hilfe",
-  light: "Kleine Einstiegshilfe",
-  hint: "Mit Hinweis",
-  strong: "Mehr Führung",
+  none: "No extra help",
+  light: "A small start",
+  hint: "With a hint",
+  strong: "More guidance",
 };
 
 export const STATUS_LABEL: Record<SkillStatus, string> = {
-  unknown: "Noch nicht geübt",
-  shaky: "Unsicher",
-  secure: "Sicher",
+  unknown: "Not tried yet",
+  shaky: "Unsteady",
+  secure: "Secure",
 };
 
 export function fallbackReason(
@@ -184,20 +184,20 @@ export function fallbackReason(
   movedOn: boolean,
 ): string {
   const helpText: Record<HelpLevel, string> = {
-    none: "ohne extra Hilfe",
-    light: "mit einer kleinen Einstiegshilfe",
-    hint: "mit einem Hinweis",
-    strong: "mit mehr Führung und einem Beispiel",
+    none: "with no extra help",
+    light: "with a small start",
+    hint: "with a hint",
+    strong: "with more guidance and an example",
   };
   const helpPhrase = helpText[help];
   if (correct === null) {
-    return `Wir starten bei „${topicLabel}“, ${helpPhrase}.`;
+    return `We start with “${topicLabel}”, ${helpPhrase}.`;
   }
   if (!correct) {
-    return `„${topicLabel}“ bleibt dran, ${helpPhrase}, weil die letzte Antwort noch nicht gepasst hat.`;
+    return `“${topicLabel}” stays, ${helpPhrase}, because the last answer was not right yet.`;
   }
   if (movedOn) {
-    return `Als Nächstes kommt „${topicLabel}“, ${helpPhrase}.`;
+    return `Next is “${topicLabel}”, ${helpPhrase}.`;
   }
-  return `„${topicLabel}“ bleibt dran, ${helpPhrase}.`;
+  return `“${topicLabel}” stays, ${helpPhrase}.`;
 }

@@ -85,7 +85,7 @@ function scorePath(attempts: Attempt[], subject: SubjectId, grade: number): Scor
       at: attempt.at ?? syntheticTime(index, attempts.length),
       score,
       topicId: attempt.topicId,
-      topicLabel: labels.get(attempt.topicId) ?? "Thema",
+      topicLabel: labels.get(attempt.topicId) ?? "Topic",
       rating: rate(attempt, slow),
     };
   });

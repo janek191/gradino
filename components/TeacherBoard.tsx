@@ -6,15 +6,15 @@ import { boardsFor, type Place, type Rating, type SubjectBoard } from "@/lib/tea
 import type { Attempt } from "@/lib/types";
 
 const PLACE_TEXT: Record<Place, string> = {
-  below: "liegt unter der Ziellinie",
-  on: "liegt auf der Ziellinie",
-  above: "liegt über der Ziellinie",
+  below: "is below the target line",
+  on: "is on the target line",
+  above: "is above the target line",
 };
 
 const RATING_TEXT: Record<Rating, string> = {
-  gut: "Gut",
-  durchschnitt: "Durchschnittlich",
-  schlecht: "Schlecht",
+  gut: "Good",
+  durchschnitt: "Average",
+  schlecht: "Weak",
 };
 
 const CHART_HEIGHT = 240;
@@ -27,14 +27,14 @@ export function TeacherBoard({ attempts, grade }: { attempts: Attempt[]; grade: 
   return (
     <div className="teacher">
       <p className="lede">
-        Beispielgruppe, ein Mitglied: Gast. Hier siehst du, wo die Lücken liegen, weil die Hausaufgabe das sonst nicht
-        zurückmeldet. Die Ziellinie ist ein Prototyp-Maß für Klasse und Fach, keine Note. Jede abgeschlossene Antwort
-        in dieser Sitzung verschiebt den Stand.
+        Example group, one member: Guest. This shows where the gaps are, because homework does not report that back on
+        its own. The target line is a prototype measure for grade and subject, not a school grade. Each finished
+        answer in this session moves the score.
       </p>
       <section className="panel member">
-        <p className="eyebrow">Beispielgruppe</p>
-        <h2>Gast</h2>
-        <p className="lede">Klasse {grade}. Nur die Antworten aus diesem Tab zählen.</p>
+        <p className="eyebrow">Example group</p>
+        <h2>Guest</h2>
+        <p className="lede">Grade {grade}. Only the answers in this tab count.</p>
       </section>
       <div className="teacher-list">
         {boards.map((board) => (
@@ -50,13 +50,13 @@ function SubjectChart({ board }: { board: SubjectBoard }) {
   return (
     <section className="panel">
       <p className="eyebrow">
-        {subjectLabel(board.subject)} · Klasse {board.grade}
+        {subjectLabel(board.subject)} · Grade {board.grade}
       </p>
       <h2>{subjectLabel(board.subject)}</h2>
       <p className="place" data-place={board.place ?? "empty"}>
         {board.place && latest
-          ? `Gast ${PLACE_TEXT[board.place]}. Stand ${latest.score}, Ziel ${board.target}.`
-          : "Noch keine abgeschlossene Aufgabe. Die Ziellinie zeigt schon die Erwartung."}
+          ? `Guest ${PLACE_TEXT[board.place]}. Score ${latest.score}, target ${board.target}.`
+          : "No finished task yet. The target line already shows the expectation."}
       </p>
       <TrendChart board={board} />
     </section>
@@ -113,7 +113,7 @@ function TrendChart({ board }: { board: SubjectBoard }) {
           </text>
         ))}
         <text x="48" y={targetY - 6} textAnchor="end" className="target-label">
-          Ziel
+          Target
         </text>
       </svg>
       <div className="trend-plot">
@@ -155,7 +155,7 @@ function TrendChart({ board }: { board: SubjectBoard }) {
             min={0}
             max={Math.max(0, plotWidth - viewWidth)}
             value={Math.min(scrollLeft, Math.max(0, plotWidth - viewWidth))}
-            aria-label="Zeitachse"
+            aria-label="Time axis"
             onChange={(event) => {
               const next = Number(event.target.value);
               if (frame.current) frame.current.scrollLeft = next;
@@ -176,7 +176,7 @@ function TrendChart({ board }: { board: SubjectBoard }) {
             <strong>{active.topicLabel}</strong>
             <span>{RATING_TEXT[active.rating]}</span>
             <small>
-              {new Date(active.at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}
+              {new Date(active.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
             </small>
           </div>
         ) : null}
@@ -187,6 +187,6 @@ function TrendChart({ board }: { board: SubjectBoard }) {
 
 function chartLabel(board: SubjectBoard): string {
   const name = subjectLabel(board.subject as SubjectId);
-  if (!board.place) return `${name}, Klasse ${board.grade}, noch ohne Antworten. Ziellinie bei ${board.target}.`;
-  return `${name}, Klasse ${board.grade}. Gast ${PLACE_TEXT[board.place]}. Ziellinie bei ${board.target}.`;
+  if (!board.place) return `${name}, grade ${board.grade}, no answers yet. Target line at ${board.target}.`;
+  return `${name}, grade ${board.grade}. Guest ${PLACE_TEXT[board.place]}. Target line at ${board.target}.`;
 }

@@ -32,9 +32,9 @@ export function LearningPicture({
 
   return (
     <section className="panel">
-      <p className="eyebrow">Lernbild</p>
-      <h2 style={{ margin: "8px 0 0", fontSize: "1.3rem" }}>Was bisher sichtbar ist</h2>
-      <p className="lede">Ein Klick wechselt das Thema. Das Bild dient nur dazu, die nächste Hausaufgabe anzupassen.</p>
+      <p className="eyebrow">Learning picture</p>
+      <h2 style={{ margin: "8px 0 0", fontSize: "1.3rem" }}>What is visible so far</h2>
+      <p className="lede">A click changes the topic. This picture only exists so the next homework can change.</p>
       <div className="skills">
         {topics.map((topic) => {
           const status = byId.get(topic.id) ?? "unknown";
@@ -57,7 +57,7 @@ export function LearningPicture({
                 {topic.label}
                 <small>
                   {STATUS_LABEL[status]}
-                  {row ? ` · ${row.correct} von ${row.attempts} richtig · ${row.medianSeconds} s` : ""}
+                  {row ? ` · ${row.correct} of ${row.attempts} correct · ${row.medianSeconds} s` : ""}
                 </small>
               </div>
             </button>
@@ -66,26 +66,26 @@ export function LearningPicture({
       </div>
       <div className="reading">
         <p>
-          <strong>Stärken</strong>
+          <strong>Strengths</strong>
           {reading.strengths.join(" ")}
         </p>
         <p>
-          <strong>Schwächen</strong>
+          <strong>Weaknesses</strong>
           {reading.weaknesses.join(" ")}
         </p>
         <p>
-          <strong>Zeit</strong>
+          <strong>Time</strong>
           {reading.pace}
         </p>
         <p>
           <strong>Gemini</strong>
           {insightState === "loading"
-            ? "Gemini schreibt die Einschätzung …"
+            ? "Gemini is writing the picture…"
             : insightState === "error"
-              ? "Gemini konnte das gerade nicht formulieren. Die Zahlen oben bleiben."
+              ? "Gemini could not write it just now. The numbers above stay."
               : insight
                 ? `${insight.strengths} ${insight.weaknesses} ${insight.pace}`
-                : "Die Formulierung kommt nach der ersten abgeschlossenen Aufgabe."}
+                : "The wording arrives after the first finished task."}
         </p>
       </div>
     </section>

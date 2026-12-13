@@ -17,7 +17,7 @@ const INSIGHT_SCHEMA = {
 
 export async function runInsight(selection: Selection, attempts: Attempt[]): Promise<{ insight: Insight; logs: GeminiLogEntry[] }> {
   const apiKey = geminiApiKey();
-  if (!apiKey) throw new TurnFailed("Der Gemini-Schlüssel fehlt in dieser Seitenversion.", []);
+  if (!apiKey) throw new TurnFailed("The Gemini key is missing in this version of the page.", []);
 
   const parsed = parseInsight({ selection, attempts });
   if (!parsed.ok) throw new TurnFailed(parsed.error, []);
@@ -33,16 +33,16 @@ export async function runInsight(selection: Selection, attempts: Attempt[]): Pro
         lines: insightLines(parsed.attempts, labels),
       }),
       schema: INSIGHT_SCHEMA,
-      action: "Lernbild",
+      action: "Learning picture",
       logs,
       maxOutputTokens: 220,
     });
     const insight = asInsight(raw);
-    if (!insight) throw new TurnFailed("Gemini hat keine lesbare Einschätzung geliefert.", logs);
+    if (!insight) throw new TurnFailed("Gemini did not return a readable learning picture.", logs);
     return { insight, logs };
   } catch (error) {
     if (error instanceof TurnFailed) throw error;
-    const message = error instanceof GeminiRequestError ? error.message : "Die Einschätzung ist gerade nicht gelungen.";
+    const message = error instanceof GeminiRequestError ? error.message : "The learning picture did not come through just now.";
     const carried = error instanceof GeminiRequestError ? error.logs : logs;
     throw new TurnFailed(message, carried);
   }
@@ -67,18 +67,18 @@ function sentence(value: unknown): string {
 function parseInsight(body: unknown):
   | { ok: true; selection: Selection; topics: ReturnType<typeof topicsFor>; attempts: Attempt[] }
   | { ok: false; error: string } {
-  if (!body || typeof body !== "object") return { ok: false, error: "Die Anfrage ist unvollständig." };
+  if (!body || typeof body !== "object") return { ok: false, error: "The request is incomplete." };
   const selection = "selection" in body ? body.selection : null;
-  if (!selection || typeof selection !== "object") return { ok: false, error: "Die Auswahl fehlt." };
+  if (!selection || typeof selection !== "object") return { ok: false, error: "The selection is missing." };
   const bundesland = "bundesland" in selection ? selection.bundesland : "";
   const schoolType = "schoolType" in selection ? selection.schoolType : "";
   const grade = "grade" in selection ? selection.grade : 0;
   const subject = "subject" in selection ? selection.subject : "";
   if (!isState(bundesland) || !isSchoolType(schoolType) || !isSubject(subject)) {
-    return { ok: false, error: "Die Auswahl ist ungültig." };
+    return { ok: false, error: "The selection is not valid." };
   }
   if (typeof grade !== "number" || grade < 1 || grade > 10) {
-    return { ok: false, error: "Die Klassenstufe fehlt." };
+    return { ok: false, error: "The grade is missing." };
   }
   const topics = topicsFor(subject, grade);
   const allowed = new Set(topics.map((topic) => topic.id));
@@ -98,7 +98,7 @@ function parseInsight(body: unknown):
       tries: Math.max(1, Math.min(2, Math.round(tries))),
     });
   }
-  if (attempts.length === 0) return { ok: false, error: "Noch keine abgeschlossene Aufgabe." };
+  if (attempts.length === 0) return { ok: false, error: "No finished task yet." };
   return {
     ok: true,
     selection: { bundesland, schoolType, grade, subject },

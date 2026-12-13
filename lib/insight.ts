@@ -32,9 +32,9 @@ export function readSession(attempts: Attempt[], labels: Map<string, string>): S
   if (attempts.length === 0) {
     return {
       topics,
-      strengths: ["Noch keine klare Stärke. Dafür fehlt eine abgeschlossene Aufgabe."],
-      weaknesses: ["Noch keine Schwäche sichtbar. Dafür fehlt eine abgeschlossene Aufgabe."],
-      pace: "Noch keine abgeschlossene Aufgabe.",
+      strengths: ["No clear strength yet. That needs one finished task."],
+      weaknesses: ["No weakness visible yet. That needs one finished task."],
+      pace: "No finished task yet.",
     };
   }
 
@@ -42,44 +42,44 @@ export function readSession(attempts: Attempt[], labels: Map<string, string>): S
   const strengths = topics
     .filter((topic) => topic.correct > 0 && topic.correct >= topic.attempts - topic.correct)
     .map((topic) => {
-      const label = labels.get(topic.topicId) ?? "einem Thema";
-      return `${label}: ${topic.correct} von ${topic.attempts} richtig, im Mittel ${topic.medianSeconds} Sekunden.`;
+      const label = labels.get(topic.topicId) ?? "a topic";
+      return `${label}: ${topic.correct} of ${topic.attempts} correct, about ${topic.medianSeconds} seconds.`;
     });
   const weaknesses = topics
     .filter((topic) => topic.correct < topic.attempts || topic.medianSeconds > overall * 1.5)
     .map((topic) => {
-      const label = labels.get(topic.topicId) ?? "einem Thema";
+      const label = labels.get(topic.topicId) ?? "a topic";
       const wrong = topic.attempts - topic.correct;
-      const slow = topic.medianSeconds > overall * 1.5 ? ", auffällig langsam" : "";
-      return `${label}: ${wrong} von ${topic.attempts} noch nicht richtig${slow}, im Mittel ${topic.medianSeconds} Sekunden.`;
+      const slow = topic.medianSeconds > overall * 1.5 ? ", noticeably slow" : "";
+      return `${label}: ${wrong} of ${topic.attempts} not correct yet${slow}, about ${topic.medianSeconds} seconds.`;
     });
 
   const last = attempts[attempts.length - 1];
-  const lastLabel = labels.get(last?.topicId ?? "") ?? "der letzten Aufgabe";
-  let pace = `Im Mittel ${overall} Sekunden. Die letzte Aufgabe (${lastLabel}) hat ${last?.seconds ?? overall} Sekunden gebraucht.`;
+  const lastLabel = labels.get(last?.topicId ?? "") ?? "the last task";
+  let pace = `About ${overall} seconds on average. The last task (${lastLabel}) took ${last?.seconds ?? overall} seconds.`;
   if (last && attempts.length > 1 && last.seconds > overall * 1.5) {
-    pace += " Das war langsamer als der eigene Schnitt.";
+    pace += " That was slower than this student’s own average.";
   } else if (last && attempts.length > 1 && last.seconds * 1.5 < overall) {
-    pace += " Das war schneller als der eigene Schnitt.";
+    pace += " That was faster than this student’s own average.";
   }
 
   return {
     topics,
-    strengths: strengths.length > 0 ? strengths : ["Noch keine klare Stärke in dieser Runde."],
-    weaknesses: weaknesses.length > 0 ? weaknesses : ["Noch keine klare Schwäche in dieser Runde."],
+    strengths: strengths.length > 0 ? strengths : ["No clear strength in this round yet."],
+    weaknesses: weaknesses.length > 0 ? weaknesses : ["No clear weakness in this round yet."],
     pace,
   };
 }
 
 export function insightLines(attempts: Attempt[], labels: Map<string, string>): string[] {
   const reading = readSession(attempts, labels);
-  if (attempts.length === 0) return ["Keine abgeschlossene Aufgabe."];
+  if (attempts.length === 0) return ["No finished task."];
   return reading.topics.map((topic) => {
     const label = labels.get(topic.topicId) ?? topic.topicId;
     const wrong = topic.attempts - topic.correct;
     const tries = attempts.filter((attempt) => attempt.topicId === topic.topicId);
     const second = tries.filter((attempt) => attempt.tries > 1).length;
-    return `- ${label}: ${topic.attempts} Aufgaben, ${topic.correct} richtig, ${wrong} falsch, Median ${topic.medianSeconds} Sekunden, ${second} davon mit zweitem Versuch.`;
+    return `- ${label}: ${topic.attempts} tasks, ${topic.correct} correct, ${wrong} wrong, median ${topic.medianSeconds} seconds, ${second} of them on a second try.`;
   });
 }
 

@@ -40,10 +40,10 @@ export async function readTeacherFile(file: File): Promise<{ summary: string; lo
   const logs: GeminiLogEntry[] = [];
   const mime = fileMime(file);
   if (!mime) {
-    throw new GeminiRequestError(400, "Diese Dateiart geht nicht. Nimm PDF, PNG, JPG, WEBP oder TXT.", logs);
+    throw new GeminiRequestError(400, "That file type is not supported. Use PDF, PNG, JPG, WEBP, or TXT.", logs);
   }
   if (file.size > MAX_BYTES) {
-    throw new GeminiRequestError(400, "Die Datei ist größer als 8 MB.", logs);
+    throw new GeminiRequestError(400, "The file is larger than 8 MB.", logs);
   }
   const apiKey = geminiApiKey();
   if (!apiKey) throw new GeminiRequestError(401, germanGeminiError(401, null), logs);
@@ -76,16 +76,16 @@ async function uploadFile(
       signal: AbortSignal.timeout(20_000),
     });
   } catch {
-    throw new GeminiRequestError(504, "Die Datei kam nicht bei Gemini an. Versuch es noch einmal.", logs);
+    throw new GeminiRequestError(504, "The file did not reach Gemini. Try again.", logs);
   }
   if (!start.ok) {
     const payload = await start.json().catch(() => null);
-    logs.push(log("Datei hochladen", start.status, false, germanGeminiError(start.status, payload), Date.now() - started));
+    logs.push(log("Upload file", start.status, false, germanGeminiError(start.status, payload), Date.now() - started));
     throw new GeminiRequestError(start.status, germanGeminiError(start.status, payload), logs);
   }
   const uploadUrl = start.headers.get("x-goog-upload-url");
   if (!uploadUrl) {
-    throw new GeminiRequestError(502, "Gemini hat keine Upload-Adresse geliefert.", logs);
+    throw new GeminiRequestError(502, "Gemini did not return an upload address.", logs);
   }
 
   let uploaded: Response;
@@ -101,17 +101,17 @@ async function uploadFile(
       signal: AbortSignal.timeout(60_000),
     });
   } catch {
-    throw new GeminiRequestError(504, "Die Datei kam nicht bei Gemini an. Versuch es noch einmal.", logs);
+    throw new GeminiRequestError(504, "The file did not reach Gemini. Try again.", logs);
   }
   const payload = (await uploaded.json().catch(() => null)) as {
     file?: { uri?: string; mimeType?: string };
   } | null;
   const uri = payload?.file?.uri;
   if (!uploaded.ok || !uri) {
-    logs.push(log("Datei hochladen", uploaded.status, false, "Upload ohne Datei-Adresse.", Date.now() - started));
-    throw new GeminiRequestError(uploaded.status || 502, "Gemini hat die Datei nicht angenommen.", logs);
+    logs.push(log("Upload file", uploaded.status, false, "Upload returned no file address.", Date.now() - started));
+    throw new GeminiRequestError(uploaded.status || 502, "Gemini did not accept the file.", logs);
   }
-  logs.push(log("Datei hochladen", uploaded.status, true, file.name, Date.now() - started));
+  logs.push(log("Upload file", uploaded.status, true, file.name, Date.now() - started));
   return { uri, mime: payload?.file?.mimeType || mime };
 }
 
@@ -125,11 +125,11 @@ async function summarizeFile(
   const model = process.env.NEXT_PUBLIC_GEMINI_MODEL || process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const started = Date.now();
   const prompt = [
-    "Lies diese Datei einer Lehrkraft für die nächste individuelle Hausaufgabe.",
-    "Fasse auf Deutsch in höchstens 120 Wörtern zusammen: Themen, Aufgabenart, Niveau und Priorität.",
-    "Nenne keine Schülernamen und keine Schülerantworten.",
-    "Wenn die Datei keine Aufgaben oder keinen Lehrstoff enthält, sag das in einem Satz.",
-    `Dateiname: ${name}`,
+    "Read this teacher file for the next individual homework.",
+    "Summarize in English, in at most 120 words: topics, kind of task, level, and priority.",
+    "Do not name students and do not repeat student answers.",
+    "If the file has no tasks and no subject matter, say that in one sentence.",
+    `File name: ${name}`,
   ].join("\n");
   let response: Response;
   try {
@@ -153,14 +153,14 @@ async function summarizeFile(
       signal: AbortSignal.timeout(40_000),
     });
   } catch {
-    throw new GeminiRequestError(504, "Gemini hat die Datei zu lange gelesen. Versuch es noch einmal.", logs);
+    throw new GeminiRequestError(504, "Gemini took too long to read the file. Try again.", logs);
   }
   const payload = (await response.json().catch(() => null)) as {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
     error?: { message?: string };
   } | null;
   if (!response.ok) {
-    logs.push(log("Datei lesen", response.status, false, germanGeminiError(response.status, payload), Date.now() - started));
+    logs.push(log("Read file", response.status, false, germanGeminiError(response.status, payload), Date.now() - started));
     throw new GeminiRequestError(response.status, germanGeminiError(response.status, payload), logs);
   }
   const text = payload?.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
@@ -170,10 +170,10 @@ async function summarizeFile(
       ? parsed.summary.trim()
       : "";
   if (!summary) {
-    logs.push(log("Datei lesen", 200, false, "Keine lesbare Zusammenfassung.", Date.now() - started));
-    throw new GeminiRequestError(502, "Gemini hat die Datei nicht lesbar zusammengefasst.", logs);
+    logs.push(log("Read file", 200, false, "No readable summary.", Date.now() - started));
+    throw new GeminiRequestError(502, "Gemini did not summarize the file in a readable way.", logs);
   }
-  logs.push(log("Datei lesen", 200, true, name, Date.now() - started));
+  logs.push(log("Read file", 200, true, name, Date.now() - started));
   return summary.slice(0, 1200);
 }
 
