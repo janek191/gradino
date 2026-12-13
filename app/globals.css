@@ -602,12 +602,89 @@ button.skill[data-current="true"] {
 
 .log-row p { margin: 6px 0; }
 
+.calendar-page { display: grid; gap: 16px; }
+.calendar-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.9fr);
+  gap: 16px;
+  align-items: start;
+}
+.month-bar, .plan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.month-bar h2, .plan-panel h2 { margin: 0; font-size: 1.35rem; }
+.plan-row { align-items: end; }
+.plan-row .field { flex: 1; }
+.weekday-row, .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.weekday-row { margin: 14px 0 6px; color: var(--gray); font-size: 0.75rem; font-weight: 800; text-align: center; }
+.day-cell {
+  min-height: 64px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 8px;
+  font-weight: 750;
+}
+.day-cell:disabled { visibility: hidden; }
+.day-cell[data-today="true"] { box-shadow: inset 0 0 0 1.5px var(--green); }
+.day-cell[data-selected="true"] { background: var(--green-soft); color: var(--green-dark); }
+.day-cell small {
+  align-self: flex-end;
+  background: var(--green);
+  color: white;
+  border-radius: 999px;
+  min-width: 1.3rem;
+  text-align: center;
+  font-size: 0.72rem;
+  padding: 1px 5px;
+}
+.plan-form { display: grid; gap: 12px; margin-top: 14px; }
+.reminders { display: grid; gap: 8px; }
+.reminders article, .todo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+.reminders article { background: var(--green-soft); border-color: transparent; }
+.reminders strong { color: var(--green-dark); }
+.reminders span, .todo small, .upcoming h3 { display: block; }
+.todo label { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.todo strong, .todo-jump strong { display: block; }
+.todo small, .todo-jump small { color: var(--gray); }
+.todo[data-done="true"] strong { text-decoration: line-through; color: var(--gray); }
+.todo-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.todo-empty { color: var(--gray); padding: 4px 0; }
+.todo-jump {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0;
+  width: 100%;
+}
+.upcoming { margin-top: 18px; }
+.upcoming h3 { margin: 0 0 4px; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--green-dark); }
+
 @media (max-width: 960px) {
   .shell { grid-template-columns: 1fr; }
   .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .nav-btn.tool { margin-top: 8px; }
   .side-nav { grid-template-columns: 1fr; }
-  .layout, .form-grid { grid-template-columns: 1fr; }
+  .layout, .form-grid, .calendar-layout, .plan-row { grid-template-columns: 1fr; }
+  .plan-row { display: grid; }
+  .day-cell { min-height: 48px; padding: 6px; }
+  .todo { align-items: flex-start; flex-wrap: wrap; }
   .workspace { padding: 20px 16px 36px; }
   .topbar { align-items: flex-start; }
   .panel { padding: 20px; }

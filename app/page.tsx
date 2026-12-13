@@ -9,6 +9,7 @@ import {
   subjectLabel,
   topicsFor,
 } from "@/data/curricula";
+import { CalendarBoard } from "@/components/CalendarBoard";
 import { LearningPicture } from "@/components/LearningPicture";
 import { TeacherBoard } from "@/components/TeacherBoard";
 import { runInsight } from "@/lib/insight-call";
@@ -23,7 +24,7 @@ import type { Attempt, Exercise, Feedback, GeminiLogEntry, Insight, Selection, S
 const STORAGE_KEY = "gradino-session-v2";
 const DOOR_KEY = "gradino-team-ok";
 
-type Step = "setup" | "bias" | "practice" | "done" | "teacher";
+type Step = "setup" | "bias" | "practice" | "done" | "teacher" | "calendar";
 
 type Snapshot = {
   step: Step;
@@ -346,7 +347,9 @@ export default function HomePage() {
           ? "Learning picture"
           : step === "teacher"
             ? "Teacher view"
-            : "Homework";
+            : step === "calendar"
+              ? "Calendar"
+              : "Homework";
   const roundRunning = Boolean(exercise);
 
   if (!ready) {
@@ -417,6 +420,7 @@ export default function HomePage() {
             <li>Write what the homework should contain. A file works too.</li>
             <li>Answer the homework. Click a topic on the right to switch.</li>
             <li>Under Teacher you see where the gaps are. Homework does not report that back on its own.</li>
+            <li>Calendar keeps planned homework and reminders in this browser.</li>
           </ol>
           <p className="fine">
             A learner who can do less gets more help inside the task. Not every child has tutoring or help at home.
@@ -445,6 +449,10 @@ export default function HomePage() {
           <button type="button" className="nav-btn" data-active={step === "teacher"} onClick={() => setStep("teacher")}>
             <NavIcon name="board" />
             Teacher
+          </button>
+          <button type="button" className="nav-btn" data-active={step === "calendar"} onClick={() => setStep("calendar")}>
+            <NavIcon name="calendar" />
+            Calendar
           </button>
         </nav>
         <button type="button" className="nav-btn tool" data-open={logOpen} onClick={() => setLogOpen((open) => !open)}>
@@ -767,6 +775,7 @@ export default function HomePage() {
       ) : null}
 
       {step === "teacher" ? <TeacherBoard attempts={attempts} grade={selection.grade} /> : null}
+      {step === "calendar" ? <CalendarBoard subject={selection.subject} /> : null}
 
       {logOpen ? (
       <section className="log-panel">
@@ -807,13 +816,14 @@ export default function HomePage() {
   );
 }
 
-function NavIcon({ name }: { name: "book" | "note" | "practice" | "log" | "board" }) {
+function NavIcon({ name }: { name: "book" | "note" | "practice" | "log" | "board" | "calendar" }) {
   const path = {
     book: "M5 4.5h11a2 2 0 0 1 2 2V20H7.5A2.5 2.5 0 0 0 5 22.5V4.5Z M5 4.5A2.5 2.5 0 0 1 7.5 2H18v16",
     note: "M8 3.5h8l4 4V20a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z M16 3.5V8h4 M9 13h6 M9 17h4",
     practice: "M8 12.5 11 15.5 16.5 9 M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
     log: "M5 6h14 M5 12h14 M5 18h8",
     board: "M4 16l5-6 4 3 7-8 M4 20h16",
+    calendar: "M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z",
   }[name];
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
