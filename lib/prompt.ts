@@ -43,7 +43,7 @@ function claimRule(grade: number, school: SchoolTypeId): string {
 
 function languageRule(subject: SubjectId, grade: number): string {
   if (subject === "deutsch") {
-    return `Subject German: write the exercise prompt and the choices in German, for grade ${grade} at a German school. Write comment, hint, and adaptationReason in English. In the German task, article and noun must agree.`;
+    return `Subject German: this is about the German language, for grade ${grade} at a German school. Write the exercise prompt, the choices, comment, hint, and adaptationReason in English. A German word or a short German sentence may appear only as the item the learner has to judge.`;
   }
   if (subject === "englisch") {
     return `Subject English: write the exercise in English for learners in grade ${grade} at a German school. comment, hint, and adaptationReason are also in English.`;
