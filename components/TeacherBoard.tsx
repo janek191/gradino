@@ -27,8 +27,9 @@ export function TeacherBoard({ attempts, grade }: { attempts: Attempt[]; grade: 
   return (
     <div className="teacher">
       <p className="lede">
-        Beispielgruppe, ein Mitglied: Gast. Die Ziellinie ist die angenommene Erwartung für Klasse und Fach. Jede
-        abgeschlossene Antwort in dieser Sitzung verschiebt den Stand.
+        Beispielgruppe, ein Mitglied: Gast. Hier siehst du, wo die Lücken liegen, weil die Hausaufgabe das sonst nicht
+        zurückmeldet. Die Ziellinie ist ein Prototyp-Maß für Klasse und Fach, keine Note. Jede abgeschlossene Antwort
+        in dieser Sitzung verschiebt den Stand.
       </p>
       <section className="panel member">
         <p className="eyebrow">Beispielgruppe</p>

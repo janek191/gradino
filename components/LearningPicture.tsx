@@ -34,7 +34,7 @@ export function LearningPicture({
     <section className="panel">
       <p className="eyebrow">Lernbild</p>
       <h2 style={{ margin: "8px 0 0", fontSize: "1.3rem" }}>Was bisher sichtbar ist</h2>
-      <p className="lede">Ein Klick wechselt das Thema.</p>
+      <p className="lede">Ein Klick wechselt das Thema. Das Bild dient nur dazu, die nächste Hausaufgabe anzupassen.</p>
       <div className="skills">
         {topics.map((topic) => {
           const status = byId.get(topic.id) ?? "unknown";

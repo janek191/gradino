@@ -75,6 +75,8 @@ export type Insight = {
 export type TurnRequest = {
   selection: Selection;
   bias: string;
+  homework?: string;
+  material?: string;
   skillState: Skill[];
   misses: number;
   lastExercise: Pick<Exercise, "topicId" | "prompt" | "type" | "choices" | "solution"> | null;

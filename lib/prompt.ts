@@ -78,7 +78,7 @@ export function sharedRules(input: {
   const bias = input.bias.trim() || "Keine zusätzliche Anweisung.";
 
   return [
-    "Du schreibst Übungsaufgaben für GrAdIno, ein Übungsprototyp für die Schule.",
+    "Du schreibst die nächste Hausaufgabe für GrAdIno. Sie ist individuell für diesen Schüler, kein weiteres Tool für die Stunde.",
     "Antworte nur mit JSON nach dem vorgegebenen Schema.",
     `Bundesland: ${input.state}. Schulform: ${schoolLabel(input.school)}. Klasse: ${input.grade}. Fach: ${subjectLabel(input.subject)}.`,
     claimRule(input.grade, input.school),
@@ -93,7 +93,8 @@ export function sharedRules(input: {
     "Bei number ist solution nur die Zahl oder ein Bruch wie 3/8. Keine Einheit und kein Satz.",
     "Kommentare sind ein Satz, auf Deutsch, ohne die Lösung.",
     "Der Anpassungssatz ist ein Satz auf Deutsch. Er nennt das Thema und die Art der Hilfe.",
-    "Wenn die Anweisung der Lehrkraft ein Thema außerhalb der Liste verlangt, bleibe in der Liste und sage das im Anpassungssatz.",
+    "Wenn die Anweisung oder die Datei ein Thema außerhalb der Liste verlangt, bleibe in der Liste und sage das im Anpassungssatz.",
+    "Was unter „Die Hausaufgabe soll enthalten“ steht, ist der Inhalt. Bleib in der Themenliste. Priorität und Datei ändern die Auswahl nur innerhalb dieser Liste.",
     `Anweisung der Lehrkraft: ${bias}`,
     "Beispiel-Lehrplan, Themen mit IDs:",
     topicLines,

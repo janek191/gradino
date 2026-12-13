@@ -66,6 +66,8 @@ export async function runTurn(body: TurnRequest): Promise<TurnResponse> {
 type Parsed = {
   selection: Selection;
   bias: string;
+  homework: string;
+  material: string;
   topics: Topic[];
   skillState: ReturnType<typeof normalizeSkills>;
   misses: number;
@@ -82,13 +84,14 @@ type Parsed = {
 };
 
 async function openingTurn(apiKey: string, input: Parsed, logs: GeminiLogEntry[]): Promise<Omit<TurnResponse, "logs">> {
-  const lockedTopicId = input.bias.trim() ? null : input.topics[0]?.id ?? null;
+  const note = teacherNote(input.homework, input.bias, input.material);
+  const lockedTopicId = note ? null : input.topics[0]?.id ?? null;
   const prompt = firstPrompt({
     state: input.selection.bundesland,
     school: input.selection.schoolType,
     grade: input.selection.grade,
     subject: input.selection.subject,
-    bias: input.bias,
+    bias: note,
     topics: input.topics,
     lockedTopicId,
   });
@@ -141,7 +144,7 @@ async function switchTurn(apiKey: string, input: Parsed, logs: GeminiLogEntry[])
     school: input.selection.schoolType,
     grade: input.selection.grade,
     subject: input.selection.subject,
-    bias: input.bias,
+    bias: teacherNote(input.homework, input.bias, input.material),
     topics: input.topics,
     recentPrompts: input.recentPrompts,
     easier: false,
@@ -210,7 +213,7 @@ async function answerTurn(apiKey: string, input: Parsed, logs: GeminiLogEntry[])
     input.skillState,
     input.topics.map((topic) => topic.id),
     last.topicId,
-    input.bias,
+    teacherNote(input.homework, input.bias, input.material),
     labels,
   );
   const action = followUp(correct, input.misses);
@@ -247,7 +250,7 @@ async function answerTurn(apiKey: string, input: Parsed, logs: GeminiLogEntry[])
     school: input.selection.schoolType,
     grade: input.selection.grade,
     subject: input.selection.subject,
-    bias: input.bias,
+    bias: teacherNote(input.homework, input.bias, input.material),
     topics: input.topics,
     recentPrompts: input.recentPrompts,
     easier: action === "easier",
@@ -377,6 +380,20 @@ function localNote(note: string): GeminiLogEntry {
   };
 }
 
+function teacherNote(homework: string, bias: string, material: string): string {
+  const content = homework.trim();
+  const note = bias.trim();
+  const file = material.trim();
+  return [
+    content ? `Die Hausaufgabe soll enthalten:\n${content}` : "",
+    note ? `Priorität:\n${note}` : "",
+    file ? `Aus der Datei:\n${file}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, 2200);
+}
+
 function repeats(prompt: string, recent: string[]): boolean {
   const normalized = prompt.replace(/\s+/g, " ").trim().toLowerCase();
   return recent.some((item) => item.replace(/\s+/g, " ").trim().toLowerCase() === normalized);
@@ -414,7 +431,9 @@ function parseBody(body: unknown): { ok: true; value: Parsed } | { ok: false; er
   }
 
   const topics = topicsFor(subject, grade);
+  const homework = "homework" in body && typeof body.homework === "string" ? body.homework.trim().slice(0, 1200) : "";
   const bias = "bias" in body && typeof body.bias === "string" ? body.bias.trim().slice(0, 600) : "";
+  const material = "material" in body && typeof body.material === "string" ? body.material.trim().slice(0, 1200) : "";
   const skillState = normalizeSkills(
     topics.map((topic) => topic.id),
     "skillState" in body ? body.skillState : [],
@@ -437,7 +456,7 @@ function parseBody(body: unknown): { ok: true; value: Parsed } | { ok: false; er
     const draft = asExerciseDraft(lastRaw);
     const topicId = "topicId" in lastRaw && typeof lastRaw.topicId === "string" ? lastRaw.topicId : "";
     if (!draft || !draft.solution || !topics.some((topic) => topic.id === topicId)) {
-      return { ok: false, error: "Die letzte Aufgabe ist unvollständig. Starte die Übung neu." };
+      return { ok: false, error: "Die letzte Aufgabe ist unvollständig. Starte die Hausaufgabe neu." };
     }
     lastExercise = { ...draft, topicId };
   }
@@ -454,6 +473,8 @@ function parseBody(body: unknown): { ok: true; value: Parsed } | { ok: false; er
     value: {
       selection: { bundesland, schoolType, grade, subject },
       bias,
+      homework,
+      material,
       topics,
       skillState: skillState.length > 0 ? skillState : blankSkills(topics.map((topic) => topic.id)),
       misses,

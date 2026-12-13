@@ -12,9 +12,11 @@ import {
 import { LearningPicture } from "@/components/LearningPicture";
 import { TeacherBoard } from "@/components/TeacherBoard";
 import { runInsight } from "@/lib/insight-call";
+import { readTeacherFile } from "@/lib/material";
 import { HELP_LABEL, blankSkills } from "@/lib/pedagogy";
 import { publicPath } from "@/lib/public-path";
 import { passwordMatches } from "@/lib/team";
+import { GeminiRequestError } from "@/lib/gemini";
 import { TurnFailed, runTurn } from "@/lib/turn";
 import type { Attempt, Exercise, Feedback, GeminiLogEntry, Insight, Selection, Skill, TurnRequest } from "@/lib/types";
 
@@ -27,6 +29,9 @@ type Snapshot = {
   step: Step;
   selection: Selection;
   bias: string;
+  homework: string;
+  material: string;
+  fileName: string;
   skillState: Skill[];
   exercise: Exercise | null;
   feedback: Feedback | null;
@@ -59,6 +64,11 @@ export default function HomePage() {
   const [step, setStep] = useState<Step>("setup");
   const [selection, setSelection] = useState<Selection>(initialSelection);
   const [bias, setBias] = useState("");
+  const [homework, setHomework] = useState("");
+  const [material, setMaterial] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [fileBusy, setFileBusy] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [skillState, setSkillState] = useState<Skill[]>([]);
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -90,6 +100,9 @@ export default function HomePage() {
           setStep(restored === "home" ? (saved.exercise ? "practice" : "setup") : restored);
           setSelection(saved.selection);
           setBias(saved.bias ?? "");
+          setHomework(saved.homework ?? "");
+          setMaterial(saved.material ?? "");
+          setFileName(saved.fileName ?? "");
           setSkillState(saved.skillState ?? []);
           setExercise(saved.exercise ?? null);
           setFeedback(saved.feedback ?? null);
@@ -113,6 +126,9 @@ export default function HomePage() {
       step,
       selection,
       bias,
+      homework,
+      material,
+      fileName,
       skillState,
       exercise,
       feedback,
@@ -123,7 +139,7 @@ export default function HomePage() {
       insight,
     };
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-  }, [ready, step, selection, bias, skillState, exercise, feedback, adaptationReason, recentPrompts, misses, attempts, insight]);
+  }, [ready, step, selection, bias, homework, material, fileName, skillState, exercise, feedback, adaptationReason, recentPrompts, misses, attempts, insight]);
 
   useEffect(() => {
     if (!exercise?.prompt || seenPrompt.current === exercise.prompt) return;
@@ -204,6 +220,29 @@ export default function HomePage() {
     }
   }
 
+  async function onTeacherFile(file: File | undefined) {
+    if (!file) return;
+    setFileBusy(true);
+    setFileError(null);
+    try {
+      const result = await readTeacherFile(file);
+      setMaterial(result.summary);
+      setFileName(file.name);
+      if (result.logs.length > 0) {
+        setLogs((current) => [...result.logs].reverse().concat(current).slice(0, 40));
+      }
+    } catch (caught) {
+      setMaterial("");
+      setFileName("");
+      if ((caught instanceof TurnFailed || caught instanceof GeminiRequestError) && caught.logs.length > 0) {
+        setLogs((current) => [...caught.logs].reverse().concat(current).slice(0, 40));
+      }
+      setFileError(caught instanceof Error ? caught.message : "Die Datei ließ sich nicht lesen.");
+    } finally {
+      setFileBusy(false);
+    }
+  }
+
   function startPractice() {
     const skills = blankSkills(topics.map((topic) => topic.id));
     setSkillState(skills);
@@ -221,6 +260,8 @@ export default function HomePage() {
     void callApi({
       selection,
       bias,
+      homework,
+      material,
       skillState: skills,
       misses: 0,
       lastExercise: null,
@@ -235,6 +276,8 @@ export default function HomePage() {
     void callApi({
       selection,
       bias,
+      homework,
+      material,
       skillState,
       misses: 0,
       lastExercise: null,
@@ -250,6 +293,8 @@ export default function HomePage() {
     void callApi({
       selection,
       bias,
+      homework,
+      material,
       skillState,
       misses,
       lastExercise: {
@@ -267,6 +312,10 @@ export default function HomePage() {
   function reset() {
     setStep("setup");
     setBias("");
+    setHomework("");
+    setMaterial("");
+    setFileName("");
+    setFileError(null);
     setSkillState([]);
     setExercise(null);
     setFeedback(null);
@@ -292,12 +341,12 @@ export default function HomePage() {
     step === "setup"
       ? "Fach und Klasse"
       : step === "bias"
-        ? "Anweisung"
+        ? "Inhalt"
         : step === "done"
           ? "Lernbild"
           : step === "teacher"
             ? "Lehrer-Dashboard"
-            : "Übung";
+            : "Hausaufgabe";
   const roundRunning = Boolean(exercise);
 
   if (!ready) {
@@ -365,11 +414,14 @@ export default function HomePage() {
           <p>So geht's</p>
           <ol>
             <li>Fach und Klasse wählen.</li>
-            <li>Eine Priorität schreiben, oder leer lassen.</li>
-            <li>In der Übung antworten. Rechts ein Thema anklicken, um zu wechseln.</li>
-            <li>Unter Lehrkraft liegt der Verlauf zur Ziellinie.</li>
+            <li>Aufschreiben, was die Hausaufgabe enthalten soll. Eine Datei geht auch.</li>
+            <li>In der Hausaufgabe antworten. Rechts ein Thema anklicken, um zu wechseln.</li>
+            <li>Unter Lehrkraft siehst du, wo die Lücken liegen. Die Hausaufgabe meldet das sonst nicht zurück.</li>
           </ol>
-          <p className="fine">Deine Sitzung bleibt in diesem Browser. Das Team sieht sie nicht.</p>
+          <p className="fine">
+            Wer weniger kann, bekommt mehr Hilfe in der Aufgabe. Nicht jedes Kind hat Nachhilfe oder Unterstützung zu
+            Hause. Deine Sitzung bleibt in diesem Browser. Das Team sieht sie nicht.
+          </p>
         </div>
         <nav className="side-nav" aria-label="Bereiche">
           <button type="button" className="nav-btn" data-active={step === "setup"} onClick={() => setStep("setup")}>
@@ -378,7 +430,7 @@ export default function HomePage() {
           </button>
           <button type="button" className="nav-btn" data-active={step === "bias"} onClick={() => setStep("bias")}>
             <NavIcon name="note" />
-            Anweisung
+            Inhalt
           </button>
           <button
             type="button"
@@ -388,7 +440,7 @@ export default function HomePage() {
             onClick={() => roundRunning && setStep("practice")}
           >
             <NavIcon name="practice" />
-            Übung
+            Hausaufgabe
           </button>
           <button type="button" className="nav-btn" data-active={step === "teacher"} onClick={() => setStep("teacher")}>
             <NavIcon name="board" />
@@ -420,7 +472,8 @@ export default function HomePage() {
       {step === "setup" ? (
         <section className="panel">
           <p className="lede">
-            Zuerst die Klasse. Ab Klasse 5 kommt die Schulform dazu. Danach kannst du eine Priorität dazuschreiben.
+            Die nächste Hausaufgabe wird individuell. Zuerst die Klasse. Ab Klasse 5 kommt die Schulform dazu. Danach
+            kannst du eine Priorität dazuschreiben.
           </p>
           <div className="form-grid">
             <div>
@@ -498,7 +551,7 @@ export default function HomePage() {
           </p>
           <div className="actions">
             <button type="button" className="primary" onClick={() => setStep("bias")}>
-              Weiter zur Anweisung
+              Weiter zum Inhalt
             </button>
           </div>
         </section>
@@ -534,20 +587,65 @@ export default function HomePage() {
             <p className="note">Englisch in Klasse 1–2 sind einzelne Wörter und sehr kurze Aufgaben.</p>
           ) : null}
           <label className="field" style={{ marginTop: 22 }}>
-            Anweisung an das Tool
+            Was die Hausaufgabe enthalten soll
+            <textarea
+              value={homework}
+              maxLength={1200}
+              placeholder="Zum Beispiel: Brüche vergleichen und kürzen. Zwei Aufgaben aus dem Alltag. Keine Textaufgaben über eine Seite."
+              onChange={(event) => setHomework(event.target.value)}
+            />
+          </label>
+          <label className="field" style={{ marginTop: 22 }}>
+            Priorität, optional
             <textarea
               value={bias}
               maxLength={600}
-              placeholder="Zum Beispiel: mehr Alltagsaufgaben. Oder: Schwerpunkt Brüche. Oder: bitte kurze Sätze."
+              placeholder="Zum Beispiel: kurze Sätze. Oder: erst das Vergleichen, dann das Kürzen."
               onChange={(event) => setBias(event.target.value)}
             />
           </label>
+          <div className="file-box">
+            <label className="secondary file-pick">
+              {fileBusy ? "Gemini liest …" : "Datei lesen lassen"}
+              <input
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,application/pdf,image/png,image/jpeg,image/webp,text/plain"
+                disabled={fileBusy}
+                onChange={(event) => {
+                  const chosen = event.target.files?.[0];
+                  event.target.value = "";
+                  void onTeacherFile(chosen);
+                }}
+              />
+            </label>
+            <p className="fine">
+              PDF, Bild oder Textdatei bis 8 MB. Gemini liest Themen und Priorität. Keine echten Schülerdaten.
+            </p>
+            {fileName && material ? (
+              <div className="file-read">
+                <strong>{fileName}</strong>
+                <p>{material}</p>
+                <button
+                  type="button"
+                  className="quiet"
+                  onClick={() => {
+                    setMaterial("");
+                    setFileName("");
+                    setFileError(null);
+                  }}
+                >
+                  Datei entfernen
+                </button>
+              </div>
+            ) : null}
+            {fileError ? <p className="feedback" data-correct="false">{fileError}</p> : null}
+          </div>
           <div className="actions">
             <button type="button" className="secondary" onClick={() => setStep("setup")}>
               Zurück
             </button>
-            <button type="button" className="primary" onClick={startPractice} disabled={loading}>
-              Übung starten
+            <button type="button" className="primary" onClick={startPractice} disabled={loading || fileBusy}>
+              Hausaufgabe starten
             </button>
           </div>
         </section>
@@ -572,6 +670,10 @@ export default function HomePage() {
               <>
                 <p className="eyebrow">
                   Klasse {selection.grade} · {subjectLabel(selection.subject)}
+                </p>
+                <p className="note">
+                  Wer weniger kann, bekommt mehr Hilfe in der Aufgabe. Nicht jedes Kind hat Nachhilfe oder jemanden zu
+                  Hause.
                 </p>
                 {feedback ? (
                   <div className="feedback" data-correct={feedback.correct}>

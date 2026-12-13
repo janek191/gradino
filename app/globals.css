@@ -294,6 +294,16 @@ select:focus, textarea:focus, input:focus, button:focus-visible {
   border: 1px solid var(--line);
 }
 
+.file-box { margin-top: 18px; display: grid; gap: 10px; }
+.file-pick { width: fit-content; cursor: pointer; display: inline-flex; }
+.file-pick input { display: none; }
+.file-read {
+  background: white;
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+.file-read p { margin: 8px 0; white-space: pre-wrap; }
+
 .note, .warning {
   margin-top: 16px;
   padding: 12px 14px;
