@@ -12,6 +12,7 @@ export function LearningPicture({
   insightState,
   currentTopicId,
   busy,
+  allowIds,
   onSelect,
 }: {
   subject: SubjectId;
@@ -22,9 +23,10 @@ export function LearningPicture({
   insightState: "idle" | "loading" | "ready" | "error";
   currentTopicId: string | null;
   busy: boolean;
+  allowIds?: string[];
   onSelect: (topicId: string) => void;
 }) {
-  const topics = topicsFor(subject, grade);
+  const topics = topicsFor(subject, grade).filter((topic) => !allowIds?.length || allowIds.includes(topic.id));
   const labels = new Map(topics.map((topic) => [topic.id, topic.label]));
   const byId = new Map(skills.map((skill) => [skill.topicId, skill.status]));
   const reading = readSession(attempts, labels);

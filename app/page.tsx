@@ -9,7 +9,8 @@ import {
   subjectLabel,
   topicsFor,
 } from "@/data/curricula";
-import { CalendarBoard } from "@/components/CalendarBoard";
+import { CalendarBoard, type Plan } from "@/components/CalendarBoard";
+import { GoalsBoard, type Goal } from "@/components/GoalsBoard";
 import { LearningPicture } from "@/components/LearningPicture";
 import { TeacherBoard } from "@/components/TeacherBoard";
 import { runInsight } from "@/lib/insight-call";
@@ -24,7 +25,8 @@ import type { Attempt, Exercise, Feedback, GeminiLogEntry, Insight, Selection, S
 const STORAGE_KEY = "gradino-session-v2";
 const DOOR_KEY = "gradino-team-ok";
 
-type Step = "setup" | "bias" | "practice" | "done" | "teacher" | "calendar";
+type Step = "setup" | "bias" | "practice" | "done" | "teacher" | "calendar" | "progress" | "goals";
+type Role = "teacher" | "student";
 
 type Snapshot = {
   step: Step;
@@ -62,7 +64,10 @@ export default function HomePage() {
   const [unlocked, setUnlocked] = useState(false);
   const [doorPassword, setDoorPassword] = useState("");
   const [doorError, setDoorError] = useState<string | null>(null);
-  const [step, setStep] = useState<Step>("setup");
+  const [step, setStep] = useState<Step>("calendar");
+  const [role, setRole] = useState<Role>("student");
+  const [workKind, setWorkKind] = useState<"homework" | "self">("homework");
+  const [focusIds, setFocusIds] = useState<string[]>([]);
   const [selection, setSelection] = useState<Selection>(initialSelection);
   const [bias, setBias] = useState("");
   const [homework, setHomework] = useState("");
@@ -92,6 +97,8 @@ export default function HomePage() {
 
   useEffect(() => {
     setUnlocked(localStorage.getItem(DOOR_KEY) === "1");
+    const storedRole = sessionStorage.getItem("gradino-role");
+    if (storedRole === "teacher" || storedRole === "student") setRole(storedRole);
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (raw) {
       try {
@@ -120,6 +127,15 @@ export default function HomePage() {
     }
     setReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    setStep((current) => {
+      if (role === "teacher" && current !== "calendar" && current !== "teacher") return "calendar";
+      if (role === "student" && (current === "teacher" || current === "setup" || current === "bias")) return "calendar";
+      return current;
+    });
+  }, [ready, role]);
 
   useEffect(() => {
     if (!ready) return;
@@ -194,6 +210,7 @@ export default function HomePage() {
             seconds: pendingSeconds.current,
             tries: payload.misses + 1,
             at: new Date().toISOString(),
+            source: workKind,
           },
         ].slice(-30);
         setAttempts(nextAttempts);
@@ -242,6 +259,50 @@ export default function HomePage() {
     } finally {
       setFileBusy(false);
     }
+  }
+
+  function useRole(next: Role) {
+    setRole(next);
+    sessionStorage.setItem("gradino-role", next);
+    setStep(next === "teacher" ? "calendar" : "calendar");
+  }
+
+  function beginWork(kind: "homework" | "self", nextGrade: number, nextSubject: Selection["subject"], topicIds: string[], label: string) {
+    const ids = topicIds.length > 0 ? topicIds : topicsFor(nextSubject, nextGrade).map((topic) => topic.id);
+    setWorkKind(kind);
+    setFocusIds(ids);
+    setSelection((current) => ({ ...current, grade: nextGrade, subject: nextSubject }));
+    setHomework(label);
+    const skills = blankSkills(ids);
+    setSkillState(skills);
+    setExercise(null);
+    setFeedback(null);
+    setAdaptationReason("");
+    setRecentPrompts([]);
+    setMisses(0);
+    setAnswer("");
+    setError(null);
+    pendingSeconds.current = null;
+    void callApi({
+      selection: { ...selection, grade: nextGrade, subject: nextSubject },
+      bias: "",
+      homework: label,
+      material: "",
+      skillState: skills,
+      misses: 0,
+      lastExercise: null,
+      lastAnswer: null,
+      recentPrompts: [],
+      requestedTopicId: ids[0],
+    });
+  }
+
+  function startPlan(plan: Plan) {
+    beginWork("homework", plan.grade || selection.grade, plan.subject, plan.topicIds ?? [], plan.title);
+  }
+
+  function startGoal(goal: Goal) {
+    beginWork("self", goal.grade, goal.subject, goal.topicIds, goal.title);
   }
 
   function startPractice() {
@@ -428,32 +489,37 @@ export default function HomePage() {
           </p>
         </div>
         <nav className="side-nav" aria-label="Sections">
-          <button type="button" className="nav-btn" data-active={step === "setup"} onClick={() => setStep("setup")}>
-            <NavIcon name="book" />
-            Subject
-          </button>
-          <button type="button" className="nav-btn" data-active={step === "bias"} onClick={() => setStep("bias")}>
-            <NavIcon name="note" />
-            Content
-          </button>
-          <button
-            type="button"
-            className="nav-btn"
-            data-active={step === "practice" || step === "done"}
-            disabled={!roundRunning}
-            onClick={() => roundRunning && setStep("practice")}
-          >
-            <NavIcon name="practice" />
-            Homework
-          </button>
-          <button type="button" className="nav-btn" data-active={step === "teacher"} onClick={() => setStep("teacher")}>
-            <NavIcon name="board" />
-            Teacher
-          </button>
           <button type="button" className="nav-btn" data-active={step === "calendar"} onClick={() => setStep("calendar")}>
             <NavIcon name="calendar" />
             Calendar
           </button>
+          {role === "teacher" ? (
+            <button type="button" className="nav-btn" data-active={step === "teacher"} onClick={() => setStep("teacher")}>
+              <NavIcon name="board" />
+              Results
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="nav-btn"
+                data-active={step === "practice" || step === "done"}
+                disabled={!roundRunning}
+                onClick={() => roundRunning && setStep("practice")}
+              >
+                <NavIcon name="practice" />
+                Homework
+              </button>
+              <button type="button" className="nav-btn" data-active={step === "progress"} onClick={() => setStep("progress")}>
+                <NavIcon name="board" />
+                Progress
+              </button>
+              <button type="button" className="nav-btn" data-active={step === "goals"} onClick={() => setStep("goals")}>
+                <NavIcon name="note" />
+                My goals
+              </button>
+            </>
+          )}
         </nav>
         <button type="button" className="nav-btn tool" data-open={logOpen} onClick={() => setLogOpen((open) => !open)}>
           <NavIcon name="log" />
@@ -467,12 +533,16 @@ export default function HomePage() {
             <h1>{pageTitle}</h1>
           </div>
           <div className="account">
-            <div>
-              <strong>Guest</strong>
-              <span>Grade {selection.grade}</span>
+            <div className="role-switch" role="group" aria-label="Teacher or student">
+              <button type="button" data-active={role === "teacher"} onClick={() => useRole("teacher")}>
+                Teacher
+              </button>
+              <button type="button" data-active={role === "student"} onClick={() => useRole("student")}>
+                Student
+              </button>
             </div>
             <span className="avatar" aria-hidden="true">
-              G
+              {role === "teacher" ? "T" : "S"}
             </span>
           </div>
         </header>
@@ -682,6 +752,9 @@ export default function HomePage() {
                 <p className="note">
                   A learner who can do less gets more help inside the task. Not every child has tutoring or someone at home.
                 </p>
+                {workKind === "self" ? (
+                  <p className="own-banner">This is your own practice. It is not part of the homework.</p>
+                ) : null}
                 {feedback ? (
                   <div className="feedback" data-correct={feedback.correct}>
                     <strong>{feedback.correct ? "That fits." : "Not quite."}</strong>
@@ -769,13 +842,33 @@ export default function HomePage() {
             insightState={insightState}
             currentTopicId={exercise?.topicId ?? null}
             busy={loading}
+            allowIds={focusIds}
             onSelect={jumpToTopic}
           />
         </div>
       ) : null}
 
-      {step === "teacher" ? <TeacherBoard attempts={attempts} grade={selection.grade} /> : null}
-      {step === "calendar" ? <CalendarBoard subject={selection.subject} /> : null}
+      {step === "teacher" && role === "teacher" ? (
+        <TeacherBoard attempts={attempts.filter((attempt) => attempt.source !== "self")} grade={selection.grade} />
+      ) : null}
+      {step === "progress" && role === "student" ? (
+        <TeacherBoard
+          attempts={attempts.filter((attempt) => attempt.source !== "self")}
+          grade={selection.grade}
+          showTarget={false}
+        />
+      ) : null}
+      {step === "goals" && role === "student" ? (
+        <GoalsBoard grade={selection.grade} subject={selection.subject} onStart={startGoal} />
+      ) : null}
+      {step === "calendar" ? (
+        <CalendarBoard
+          mode={role}
+          grade={selection.grade}
+          subject={selection.subject}
+          onStart={role === "student" ? startPlan : undefined}
+        />
+      ) : null}
 
       {logOpen ? (
       <section className="log-panel">

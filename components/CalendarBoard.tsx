@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { SUBJECTS, subjectLabel, type SubjectId } from "@/data/curricula";
+import { SUBJECTS, subjectLabel, topicsFor, type SubjectId } from "@/data/curricula";
 
 const STORAGE_KEY = "gradino-calendar-v1";
 
 type Reminder = "none" | "morning" | "day-before";
 
-type Plan = {
+export type Plan = {
   id: string;
   date: string;
   subject: SubjectId;
+  grade: number;
+  topicIds: string[];
   title: string;
   reminder: Reminder;
   done: boolean;
@@ -50,15 +52,27 @@ function loadPlans(): Plan[] {
   }
 }
 
-export function CalendarBoard({ subject }: { subject: SubjectId }) {
+export function CalendarBoard({
+  mode,
+  grade,
+  subject,
+  onStart,
+}: {
+  mode: "teacher" | "student";
+  grade: number;
+  subject: SubjectId;
+  onStart?: (plan: Plan) => void;
+}) {
   const today = isoDate(new Date());
   const [plans, setPlans] = useState<Plan[]>([]);
   const [ready, setReady] = useState(false);
   const [cursor, setCursor] = useState(() => new Date());
   const [selected, setSelected] = useState(today);
-  const [title, setTitle] = useState("");
+  const [planGrade, setPlanGrade] = useState(grade);
   const [planSubject, setPlanSubject] = useState<SubjectId>(subject);
+  const [picked, setPicked] = useState<string[]>([]);
   const [reminder, setReminder] = useState<Reminder>("morning");
+  const areaTopics = topicsFor(planSubject, planGrade);
 
   useEffect(() => {
     setPlans(loadPlans());
@@ -87,26 +101,30 @@ export function CalendarBoard({ subject }: { subject: SubjectId }) {
   const reminders = openPlans.filter((plan) => isReminding(plan, today));
 
   function addPlan() {
-    const nextTitle = title.trim();
-    if (!nextTitle) return;
+    const topics = areaTopics.filter((topic) => picked.includes(topic.id));
+    if (topics.length === 0) return;
     setPlans((current) => [
       {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         date: selected,
         subject: planSubject,
-        title: nextTitle.slice(0, 180),
+        grade: planGrade,
+        topicIds: topics.map((topic) => topic.id),
+        title: topics.map((topic) => topic.label).join(", ").slice(0, 180),
         reminder,
         done: false,
       },
       ...current,
     ]);
-    setTitle("");
+    setPicked([]);
   }
 
   return (
     <div className="calendar-page">
       <p className="lede">
-        Planned homework stays in this browser. A reminder shows here on the morning of the due day, or the day before.
+        {mode === "teacher"
+          ? "Choose the day, then the areas that homework should cover. The same plan shows up for the student in this browser."
+          : "These are the homework tasks your teacher planned. You can open them. You cannot change the plan."}
       </p>
       {reminders.length > 0 ? (
         <section className="reminders" aria-label="Reminders">
@@ -160,33 +178,59 @@ export function CalendarBoard({ subject }: { subject: SubjectId }) {
         </section>
         <section className="panel plan-panel">
           <h2>{formatDay(selected)}</h2>
-          <form
-            className="plan-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              addPlan();
-            }}
-          >
-            <label className="field">
-              Homework
-              <input
-                value={title}
-                maxLength={180}
-                placeholder="What this homework should contain"
-                onChange={(event) => setTitle(event.target.value)}
-              />
-            </label>
-            <div className="plan-row">
-              <label className="field">
-                Subject
-                <select value={planSubject} onChange={(event) => setPlanSubject(event.target.value as SubjectId)}>
-                  {SUBJECTS.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          {mode === "teacher" ? (
+            <form
+              className="plan-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                addPlan();
+              }}
+            >
+              <div className="plan-row">
+                <label className="field">
+                  Grade
+                  <select value={planGrade} onChange={(event) => { setPlanGrade(Number(event.target.value)); setPicked([]); }}>
+                    {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  Subject
+                  <select
+                    value={planSubject}
+                    onChange={(event) => {
+                      setPlanSubject(event.target.value as SubjectId);
+                      setPicked([]);
+                    }}
+                  >
+                    {SUBJECTS.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <fieldset className="area-pick">
+                <legend>Areas for this day</legend>
+                {areaTopics.map((topic) => (
+                  <label key={topic.id}>
+                    <input
+                      type="checkbox"
+                      checked={picked.includes(topic.id)}
+                      onChange={() =>
+                        setPicked((current) =>
+                          current.includes(topic.id) ? current.filter((id) => id !== topic.id) : [...current, topic.id],
+                        )
+                      }
+                    />
+                    {topic.label}
+                  </label>
+                ))}
+              </fieldset>
               <label className="field">
                 Reminder
                 <select value={reminder} onChange={(event) => setReminder(event.target.value as Reminder)}>
@@ -195,39 +239,30 @@ export function CalendarBoard({ subject }: { subject: SubjectId }) {
                   <option value="none">No reminder</option>
                 </select>
               </label>
-            </div>
-            <button type="submit" className="primary" disabled={title.trim().length === 0}>
-              Add to this day
-            </button>
-          </form>
+              <button type="submit" className="primary" disabled={picked.length === 0}>
+                Add to this day
+              </button>
+            </form>
+          ) : null}
           <ul className="todo-list">
             {selectedPlans.length === 0 ? <li className="todo-empty">Nothing planned for this day.</li> : null}
             {selectedPlans.map((plan) => (
               <li key={plan.id} className="todo" data-done={plan.done}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={plan.done}
-                    onChange={() =>
-                      setPlans((current) =>
-                        current.map((item) => (item.id === plan.id ? { ...item, done: !item.done } : item)),
-                      )
-                    }
-                  />
-                  <span>
-                    <strong>{plan.title}</strong>
-                    <small>
-                      {subjectLabel(plan.subject)} · {REMINDER_LABEL[plan.reminder]}
-                    </small>
-                  </span>
-                </label>
-                <button
-                  type="button"
-                  className="quiet"
-                  onClick={() => setPlans((current) => current.filter((item) => item.id !== plan.id))}
-                >
-                  Remove
-                </button>
+                <span>
+                  <strong>{plan.title}</strong>
+                  <small>
+                    Grade {plan.grade || ""} · {subjectLabel(plan.subject)} · {REMINDER_LABEL[plan.reminder]}
+                  </small>
+                </span>
+                {mode === "teacher" ? (
+                  <button type="button" className="quiet" onClick={() => setPlans((current) => current.filter((item) => item.id !== plan.id))}>
+                    Remove
+                  </button>
+                ) : (
+                  <button type="button" className="primary" onClick={() => onStart?.(plan)}>
+                    Start
+                  </button>
+                )}
               </li>
             ))}
           </ul>

@@ -64,6 +64,7 @@ export type Attempt = {
   seconds: number;
   tries: number;
   at?: string;
+  source?: "homework" | "self";
 };
 
 export type Insight = {
